@@ -37,6 +37,15 @@ jobs:
         run: |
           mkdir -p output
           blender --background --factory-startup --python tests/blender_model_import_smoke.py
+      - name: Generate and auto-rig storyboard characters (optional)
+        env:
+          THREE_WS_API_KEY: ${{ secrets.THREE_WS_API_KEY }}
+        run: |
+          if [ -n "$THREE_WS_API_KEY" ]; then
+            python3 tools/prepare_storyboard_models.py --storyboard storyboard/example.json
+          else
+            echo "THREE_WS_API_KEY not configured; using existing prototype/model references."
+          fi
       - name: Render integrated scene preview
         if: github.event_name == 'push' || inputs.mode == 'preview'
         env:

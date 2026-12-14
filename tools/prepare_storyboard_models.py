@@ -1,0 +1,48 @@
+"""Generate and auto-rig every storyboard character through three.ws."""
+from __future__ import annotations
+import argparse, json, os, re
+from pathlib import Path
+from tools.threews_generator import generate_model_url
+from tools.threews_rig import rig_model
+def safe_id(value: str) -> str:
+    value=re.sub(r"[^A-Za-z0-9_-]+","_",value.strip()).strip("_")
+    if not value: raise ValueError("Character id cannot be converted to a safe filename")
+    return value[:80]
+def prepare_storyboard(storyboard_path: str, output_dir: str, api_key: str) -> int:
+    if not api_key.strip(): raise RuntimeError("THREE_WS_API_KEY is missing; generation was not started.")
+    path=Path(storyboard_path); data=json.loads(path.read_text(encoding="utf-8")); root=Path.cwd().resolve()
+    target_dir=Path(output_dir); target_dir.mkdir(parents=True,exist_ok=True); characters={}
+    for shot in data.get("shots",[]):
+        for character in shot.get("characters",[]):
+            cid=character["id"]; previous=characters.get(cid)
+            if previous and previous.get("description") != character.get("description"):
+                raise ValueError(f"Character {cid!r} has conflicting descriptions across shots")
+            characters[cid]=character
+    prepared=0
+    for cid,character in characters.items():
+        if character.get("model_path"):
+            print(f"MODEL_SKIP {cid}: storyboard already defines model_path"); continue
+        description=str(character.get("description","")).strip()
+        if not description: raise ValueError(f"Character {cid!r} needs a description before 3D generation")
+        filename=safe_id(cid)+".glb"; final_path=target_dir/filename
+        relative_path=final_path.resolve().relative_to(root).as_posix()
+        if not final_path.is_file():
+            prompt=("Create one complete full-body humanoid character for a 3D stop-motion claymation film. Subject: "
+                +description+". Hand-molded plasticine material, softly rounded sculpted forms, clear separated arms and legs, "
+                "anatomically readable hands and feet, neutral symmetrical A-pose, facing forward, single character only, "
+                "no props, no scenery, centered, clean mesh suitable for humanoid auto-rigging.")
+            print(f"THREEWS_GENERATE_START {cid}"); source_url=generate_model_url(prompt,api_key)
+            print(f"THREEWS_RIG_START {cid}"); rig_model(source_url,final_path,api_key)
+            print(f"THREEWS_CHARACTER_READY {cid}: {relative_path}")
+        else: print(f"THREEWS_CHARACTER_REUSE {cid}: {relative_path}")
+        for shot in data.get("shots",[]):
+            for item in shot.get("characters",[]):
+                if item["id"]==cid: item["model_path"]=relative_path
+        prepared+=1
+    path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print(f"THREEWS_STORYBOARD_READY characters={prepared}"); return prepared
+def main() -> int:
+    parser=argparse.ArgumentParser(); parser.add_argument("--storyboard",default="storyboard/example.json")
+    parser.add_argument("--output-dir",default="assets/generated"); args=parser.parse_args()
+    prepare_storyboard(args.storyboard,args.output_dir,os.environ.get("THREE_WS_API_KEY","")); return 0
+if __name__=="__main__": main()
