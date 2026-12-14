@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -52,7 +53,7 @@ def generate_model(prompt: str, output_path: str | Path, api_key: str) -> Path:
         result = call_tool(
             "forge_free",
             {"prompt": prompt, "tier": "standard",
-             "idempotency_key": "studio-claymation-" + str(abs(hash(prompt)))},
+             "idempotency_key": "studio-claymation-" + hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:32]},
             api_key,
         )
         result = collect_job(result, api_key)
