@@ -24,7 +24,7 @@ jobs:
           sudo apt-get install -y blender libegl1 libgl1
       - name: Download CC0 starter characters
         run: python3 tools/fetch_story_assets.py
-      - name: Import, validate rigs and render one preview
+      - name: Validate storyboard template\n        run: python3 tools/validate_storyboard.py storyboards/storyboard.example.json\n      - name: Import, validate rigs and render one preview
         run: |
           mkdir -p output
           blender --background --factory-startup --python blender/asset_smoke_preview.py
