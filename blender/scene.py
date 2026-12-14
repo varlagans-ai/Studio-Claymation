@@ -160,6 +160,7 @@ def man(M):
         # Keep the hand as one connected sculpted mitten; no detached bead-like fingers.
         shoulders.append((sleeve,hand,side,sx))
     # Face: broad cheeks, eye sockets, eyelids, nose, shaped smile
+    head_objects_start = set(bpy.data.objects)
     head=ball("Large sculpted head",(x,-.035,2.56),(.51,.405,.55),skin,72,48)
     for side in (-1,1):
         ball("Ear",(x+side*.49,-.035,2.55),(.105,.12,.15),skin)
@@ -214,6 +215,17 @@ def man(M):
         zz=2.875+random.uniform(-.035,.035)
         r=random.uniform(.052,.068)
         ball("Front fringe curl",(xx,-.365,zz),(r,r*.82,r*1.12),hair,28,18)
+    # Group the complete head and hairstyle so the face follows one pivot.
+    # The previous oversized head was out of proportion with the body.
+    head_objects = set(bpy.data.objects) - head_objects_start
+    head_pivot = bpy.data.objects.new("Head and Hair Pivot", None)
+    bpy.context.collection.objects.link(head_pivot)
+    head_pivot.location = (x, -.035, 2.56)
+    for head_obj in head_objects:
+        world_matrix = head_obj.matrix_world.copy()
+        head_obj.parent = head_pivot
+        head_obj.matrix_world = world_matrix
+    head_pivot.scale = (.60, .60, .60)
     # drawstrings
     for side in (-1,1):
         stroke("Hood drawstring",[(x+side*.10,-.37,1.98),(x+side*.12,-.39,1.78),(x+side*.13,-.39,1.69)],stitch,.012)
@@ -223,7 +235,7 @@ def man(M):
     sleeve,hand,side,sx=shoulders[1]
     # Sleeve remains attached in its modeled pose; rotate its mesh about its own shoulder pivot in a later rig pass.
     animate_location(hand,[(1,(sx+.23,-.16,1.15)),(32,(sx+.30,-.16,1.42)),(48,(sx+.30,-.16,1.38)),(64,(sx+.30,-.16,1.43)),(82,(sx+.23,-.16,1.15)),(120,(sx+.23,-.16,1.15))])
-    animate_rotation(head,[(1,(0,0,0)),(28,(0,0,.035)),(52,(0,0,-.035)),(78,(0,0,.02)),(120,(0,0,0))])
+    animate_rotation(head_pivot,[(1,(0,0,0)),(28,(0,0,.035)),(52,(0,0,-.035)),(78,(0,0,.02)),(120,(0,0,0))])
 
 
     prototype_collection = bpy.data.collections.new("Prototype Character")
