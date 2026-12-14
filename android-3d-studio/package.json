@@ -1,0 +1,20 @@
+{
+  "name": "pocket-3d-animator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.1",
+    "@capacitor/cli": "^7.4.3"
+  },
+  "dependencies": {
+    "three": "^0.180.0",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/android": "^7.4.3"
+  }
+}

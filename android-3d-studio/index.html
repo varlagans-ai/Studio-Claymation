@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#111318" />
+  <meta name="description" content="Pocket 3D Animator — editor animasi 3D ringan untuk Android." />
+  <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+  <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml" />
+  <title>Pocket 3D Animator</title>
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">◈</span><div><strong>Pocket Animator</strong><small>3D studio · mobile</small></div></div>
+      <div class="top-actions"><button id="openFile" class="btn ghost">Import</button><button id="exportBtn" class="btn primary">Export GLB</button></div>
+    </header>
+    <main class="workspace">
+      <section class="viewport-wrap">
+        <div class="viewport-head"><span id="sceneLabel">SCENE / CHARACTER</span><span class="live-dot">● LIVE</span></div>
+        <div id="viewport" aria-label="3D viewport"></div>
+        <div class="viewport-tools">
+          <button id="homeView" class="tool" title="Reset view">⌂</button>
+          <button id="toggleGrid" class="tool active" title="Toggle grid">▦</button>
+          <button id="toggleBones" class="tool active" title="Toggle bones">♧</button>
+          <span class="viewport-hint">Drag to orbit · pinch to zoom</span>
+        </div>
+      </section>
+      <section class="editor">
+        <div class="panel-tabs"><button class="tab active" data-panel="animate">ANIMATE</button><button class="tab" data-panel="rig">RIG</button><button class="tab" data-panel="scene">SCENE</button></div>
+        <div class="panel-content">
+          <div class="panel animate-panel">
+            <div class="section-title"><div><strong>Animation timeline</strong><small>Record poses as keyframes</small></div><span class="fps">24 FPS</span></div>
+            <div class="transport">
+              <button id="toStart" class="transport-btn">|◀</button><button id="playBtn" class="transport-btn play">▶</button><button id="toEnd" class="transport-btn">▶|</button>
+              <label>Frame <input id="frameInput" type="number" min="0" max="240" value="0"></label>
+              <button id="recordBtn" class="btn record">● Keyframe</button>
+            </div>
+            <div class="timeline-box"><div class="timeline-ruler"><span>0</span><span>60</span><span>120</span><span>180</span><span>240</span></div><input id="timeline" type="range" min="0" max="240" value="0" step="1"><div id="keyMarkers" class="key-markers"></div></div>
+            <div class="section-title compact"><strong>Selected bone</strong><span id="selectedName">None</span></div>
+            <div class="transform-grid">
+              <label>Rotate X <input id="rotX" type="range" min="-180" max="180" value="0"><output id="rotXVal">0°</output></label>
+              <label>Rotate Y <input id="rotY" type="range" min="-180" max="180" value="0"><output id="rotYVal">0°</output></label>
+              <label>Rotate Z <input id="rotZ" type="range" min="-180" max="180" value="0"><output id="rotZVal">0°</output></label>
+            </div>
+            <p class="tip">Pilih tulang dari tab RIG, atur rotasi, lalu tekan Keyframe.</p>
+          </div>
+          <div class="panel rig-panel hidden"><div class="section-title"><div><strong>Rig hierarchy</strong><small>Pilih bagian tubuh</small></div></div><div id="boneList" class="bone-list"></div></div>
+          <div class="panel scene-panel hidden"><div class="section-title"><div><strong>Scene tools</strong><small>Kelola model dan tampilan</small></div></div><button id="sampleBtn" class="wide-btn">Load sample clay character</button><button id="openFile2" class="wide-btn">Import GLB / GLTF</button><p class="tip">File diproses lokal di perangkat. Model tidak diunggah ke server.</p><div class="scene-info" id="sceneInfo">Sample character ready</div></div>
+        </div>
+      </section>
+    </main>
+    <footer class="statusbar"><span id="status">Ready · local workspace</span><span>Autosave: off</span></footer>
+    <input id="fileInput" type="file" accept=".glb,.gltf,.bin,.png,.jpg,.jpeg" hidden />
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
