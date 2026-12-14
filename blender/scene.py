@@ -232,4 +232,12 @@ def main():
     scene.render.image_settings.color_mode="RGB"; scene.frame_set(1)
 
 if __name__=="__main__":
-    os.makedirs("output",exist_ok=True); main(); bpy.ops.render.render(animation=True)
+    os.makedirs("output",exist_ok=True); main()
+    if os.environ.get("STUDIO_PREVIEW","0")=="1":
+        scene=bpy.context.scene
+        scene.render.resolution_x=360; scene.render.resolution_y=640
+        scene.render.filepath=os.path.abspath("output/preview.png")
+        scene.frame_set(32)
+        bpy.ops.render.render(write_still=True)
+    else:
+        bpy.ops.render.render(animation=True)
