@@ -57,6 +57,11 @@ assert tuple(round(v, 3) for v in anchor.scale) == (2.0, 2.0, 2.0)
 model_objects = [obj for obj in anchor.children if obj.type == "MESH"]
 assert model_objects, "Imported mesh object was not parented to anchor"
 model_obj = model_objects[0]
+assert model_obj.data.materials, "Imported mesh should receive a clay material"
+clay_material = model_obj.data.materials[0]
+assert clay_material and clay_material.name.startswith("Clay Finish - "), clay_material
+assert clay_material.use_nodes and any(node.type == "TEX_NOISE" for node in clay_material.node_tree.nodes), "Clay material must include procedural texture"
+assert any(node.type == "BUMP" for node in clay_material.node_tree.nodes), "Clay material must include tactile bump detail"
 bpy.context.scene.frame_set(1)
 assert model_obj.hide_render, "Model should be hidden outside its assigned shot"
 bpy.context.scene.frame_set(25)
