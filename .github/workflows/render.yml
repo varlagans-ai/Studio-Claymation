@@ -52,6 +52,9 @@ jobs:
           else
             echo "THREE_WS_API_KEY not configured; using existing model references."
           fi
+      - name: Block incomplete full-production renders
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
+        run: python3 tools/validate_production_readiness.py storyboard/example.json
       - name: Render integrated scene preview
         if: github.event_name == 'push' || inputs.mode == 'preview'
         env:
