@@ -1,6 +1,8 @@
 name: Storyboard Asset Smoke Test
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [integrate/blender-ai-character-pipeline]
   workflow_dispatch:
