@@ -220,53 +220,60 @@ def man(M):
 
     # Hair is a continuous cap with sculpted flowing locks, not hundreds of beads.
     ball("Unified dark clay hair cap",(x,.005,2.91),(.465,.385,.34),hair,72,48)
-    # Curved raised locks follow the skull and form a natural irregular fringe.
-    for i in range(34):
-        t=i/33
-        xx=x-.405+t*.81
-        zbase=3.015+0.055*math.sin(t*math.pi)+random.uniform(-.025,.025)
-        ybase=-.315+0.045*abs(2*t-1)
-        pts=[(xx-.055,ybase-.015,zbase-.055),(xx-.025,ybase-.075,zbase+.035),
-             (xx+.025,ybase-.065,zbase+.085),(xx+.065,ybase-.018,zbase+.025)]
-        stroke("Hand-formed wavy fringe lock",pts,hair,random.uniform(.034,.047))
-    # Side curls wrap around the temples and rear silhouette.
+    # Distinct sculpted S-curls: broad locks overlap into a continuous hand-shaped hairstyle.
+    for row in range(3):
+        zrow=2.985+row*.075
+        yrow=-.335+row*.075
+        for col in range(9):
+            xx=x-.37+col*.092+(row%2)*.035
+            phase=(col%2)*.42
+            pts=[]
+            for k in range(9):
+                t=k/8
+                ang=phase+t*math.pi*1.45
+                pts.append((xx+.050*math.sin(ang),yrow-.030*math.sin(t*math.pi),zrow+.045*math.cos(ang)))
+            stroke("Thick sculpted clay curl",pts,hair,.052 if row==0 else .048)
+    # Larger temple ringlets frame both sides of the face.
     for side in (-1,1):
-        for j in range(8):
-            z=2.70+j*.055
-            xx=x+side*(.405+random.uniform(-.015,.015))
-            pts=[(xx,-.20,z),(xx+side*.055,-.265,z+.035),(xx+side*.075,-.20,z+.085),(xx+side*.025,-.13,z+.11)]
-            stroke("Sculpted temple curl",pts,hair,random.uniform(.035,.048))
-    # A few broad top locks add sculpted volume without a pebble texture.
-    for i in range(11):
-        xx=x-.34+i*.068
-        z=3.12+random.uniform(-.025,.035)
-        stroke("Raised crown clay lock",[(xx,.00,z-.08),(xx-.035,-.12,z+.025),(xx+.025,-.18,z+.07),(xx+.065,-.10,z+.11)],hair,.043)
+        for j in range(6):
+            z=2.68+j*.075
+            xx=x+side*(.405-j*.012)
+            pts=[]
+            for k in range(9):
+                t=k/8; ang=t*math.tau
+                pts.append((xx+side*.045*math.sin(ang),-.245+.028*math.cos(ang),z+.045*math.sin(ang)))
+            stroke("Rounded temple ringlet",pts,hair,.050)
+    # Crown locks sweep backwards over the cap, giving the silhouette sculpted volume.
+    for col in range(8):
+        xx=x-.32+col*.092
+        pts=[(xx,-.27,3.12),(xx-.035,-.18,3.19),(xx+.015,-.06,3.22),(xx+.07,.08,3.17),(xx+.10,.16,3.10)]
+        stroke("Swept crown clay lock",pts,hair,.050)
 
     # Companion cat is built into the same visual world and remains a separate reusable subject.
-    cx=1.05
+    cx=.94
     organic_metaball("Plump orange tabby body",[
-        ((cx,.12,.73),.36,2.0),((cx-.18,.09,.72),.29,2.0),((cx+.18,.09,.72),.29,2.0)],clay("Orange tabby clay",(.78,.255,.055),.97,.07),.03)
+        ((cx,.12,.37),.36,2.0),((cx-.18,.09,.36),.29,2.0),((cx+.18,.09,.36),.29,2.0)],clay("Orange tabby clay",(.78,.255,.055),.97,.07),.03)
     cat_orange=bpy.data.materials["Orange tabby clay"]
     cat_cream=clay("Warm cream muzzle",(.91,.70,.48),.96,.04)
     cat_stripe=clay("Burnt orange stripes",(.30,.075,.025),.96,.03)
     cat_pink=clay("Cat nose pink",(.62,.20,.18),.9,.02)
     organic_metaball("Rounded tabby head",[
-        ((cx,-.12,1.13),.285,2.0),((cx-.10,-.13,1.12),.20,2.0),((cx+.10,-.13,1.12),.20,2.0)],cat_orange,.028)
+        ((cx,-.12,.78),.285,2.0),((cx-.10,-.13,.77),.20,2.0),((cx+.10,-.13,.77),.20,2.0)],cat_orange,.028)
     for side in (-1,1):
         ear=organic_metaball("Soft triangular cat ear",[
-            ((cx+side*.19,-.12,1.31),.15,2.0),((cx+side*.21,-.12,1.43),.09,2.0)],cat_orange,.025)
-        ball("Cat inner ear",(cx+side*.21,-.245,1.37),(.045,.018,.075),cat_pink,24,16)
-        ball("Cat eye",(cx+side*.105,-.386,1.16),(.043,.018,.025),dark,24,16)
-        ball("Cat muzzle",(cx+side*.055,-.39,1.045),(.075,.035,.055),cat_cream,28,20)
-    ball("Cat nose",(cx,-.425,1.07),(.028,.018,.022),cat_pink,20,12)
+            ((cx+side*.19,-.12,.96),.15,2.0),((cx+side*.21,-.12,1.08),.09,2.0)],cat_orange,.025)
+        ball("Cat inner ear",(cx+side*.21,-.245,1.02),(.045,.018,.075),cat_pink,24,16)
+        ball("Cat eye",(cx+side*.105,-.386,.81),(.043,.018,.025),dark,24,16)
+        ball("Cat muzzle",(cx+side*.055,-.39,.695),(.075,.035,.055),cat_cream,28,20)
+    ball("Cat nose",(cx,-.425,.72),(.028,.018,.022),cat_pink,20,12)
     for j in range(5):
         xx=cx-.16+j*.08
-        stroke("Tabby forehead marking",[(xx,-.35,1.32),(xx+.018,-.38,1.25)],cat_stripe,.012)
+        stroke("Tabby forehead marking",[(xx,-.35,.97),(xx+.018,-.38,.90)],cat_stripe,.012)
     for side in (-1,1):
         for j in range(3):
-            z=.66+j*.085
+            z=.30+j*.085
             stroke("Tabby flank marking",[(cx+side*.23,-.12,z),(cx+side*.32,-.08,z+.05)],cat_stripe,.016)
-    stroke("Curled tabby tail",[(cx+.25,.18,.70),(cx+.48,.18,.82),(cx+.53,.12,1.02),(cx+.42,.04,1.10)],cat_orange,.055)
+    stroke("Curled tabby tail",[(cx+.25,.18,.34),(cx+.48,.18,.46),(cx+.53,.12,.66),(cx+.42,.04,.74)],cat_orange,.055)
 
     # Gentle breathing and head movement for the blocking animation.
     torso=bpy.data.objects.get("Unified sculpted hoodie body")
