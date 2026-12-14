@@ -1,4 +1,4 @@
-import bpy, math, os, random
+import bpy, math, os, random, bmesh
 from mathutils import Vector
 
 # STUDIO CLAYMATION v2 — sculpted silhouettes, tactile clay, readable motion
@@ -40,7 +40,9 @@ def sculpted_loft(name, center, rings, mat, sides=48):
     faces.append(tuple(range(sides-1,-1,-1)))
     start=(len(rings)-1)*sides
     faces.append(tuple(start+i for i in range(sides)))
-    mesh=bpy.data.meshes.new(name+" sculpt mesh"); mesh.from_pydata(verts,[],faces); mesh.materials.append(mat)
+    mesh=bpy.data.meshes.new(name+" sculpt mesh"); mesh.from_pydata(verts,[],faces)
+    bm=bmesh.new(); bm.from_mesh(mesh); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(mesh); bm.free()
+    mesh.materials.append(mat)
     obj=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(obj)
     for p in mesh.polygons: p.use_smooth=True
     sub=obj.modifiers.new("Sculpted surface smoothing","SUBSURF"); sub.levels=2
@@ -65,7 +67,9 @@ def sculpted_tube(name, a, b, profile, mat, sides=40):
             faces.append((q,qn,qn+sides,q+sides))
     faces.append(tuple(range(sides-1,-1,-1)))
     st=(len(profile)-1)*sides; faces.append(tuple(st+i for i in range(sides)))
-    mesh=bpy.data.meshes.new(name+" sculpt mesh"); mesh.from_pydata(verts,[],faces); mesh.materials.append(mat)
+    mesh=bpy.data.meshes.new(name+" sculpt mesh"); mesh.from_pydata(verts,[],faces)
+    bm=bmesh.new(); bm.from_mesh(mesh); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(mesh); bm.free()
+    mesh.materials.append(mat)
     obj=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(obj)
     for p in mesh.polygons: p.use_smooth=True
     sub=obj.modifiers.new("Soft sculpt finish","SUBSURF"); sub.levels=2
@@ -115,8 +119,8 @@ def man(M):
     shoulders=[]
     for side in (-1,1):
         sx=x+side*.48
-        sh=ball("Rounded hoodie shoulder",(sx,0,1.76),(.24,.28,.25),hood)
-        sleeve=sculpted_tube("Sculpted padded hoodie sleeve",(sx,0,1.78),(sx+side*.22,-.12,1.30),[(0,.20,.22),(.18,.19,.20),(.42,.17,.18),(.70,.15,.16),(.90,.135,.145),(1,.13,.14)],hood)
+        sh=ball("Rounded hoodie shoulder",(sx,-.005,1.73),(.205,.245,.22),hood)
+        sleeve=sculpted_tube("Sculpted padded hoodie sleeve",(sx,-.015,1.72),(sx+side*.25,-.12,1.30),[(0,.175,.19),(.18,.17,.18),(.42,.155,.165),(.70,.14,.15),(.90,.13,.14),(1,.125,.135)],hood)
         sleeve.rotation_mode="XYZ"
         cuff=ball("Ribbed sleeve cuff",(sx+side*.22,-.12,1.29),(.15,.16,.12),dark)
         hand=ball("Sculpted mitten hand",(sx+side*.23,-.16,1.15),(.145,.13,.17),skin,40,28)
@@ -141,19 +145,19 @@ def man(M):
     stroke("Smile upper",[(x-.12,-.447,2.31),(x,-.47,2.285),(x+.12,-.447,2.31)],dark,.014)
     stroke("Smile lower",[(x-.065,-.455,2.275),(x,-.46,2.26),(x+.065,-.455,2.275)],blush,.009)
     # Hair cap is hidden under many individually modeled curls, not a smooth helmet
-    ball("Hair underlayer",(x,.015,2.94),(.52,.43,.31),hair,56,36)
+    ball("Hair underlayer",(x,.015,2.94),(.49,.40,.27),hair,56,36)
     for row in range(6):
         z=2.76+row*.09; count=19 if row<4 else 14
         for i in range(count):
             t=math.tau*i/count
             xx=x+math.cos(t)*(.46-row*.012); yy=.01+math.sin(t)*(.37-row*.012)
             if yy<-.18 and z<2.93: continue
-            r=random.uniform(.075,.112)
-            curl=ball("Hand-rolled hair curl",(xx,yy,z+random.uniform(-.025,.025)),(r*1.05,r*.92,r),hair,24,16)
+            r=random.uniform(.052,.078)
+            curl=ball("Hand-rolled hair curl",(xx,yy,z+random.uniform(-.018,.018)),(r*1.12,r*.92,r*.82),hair,24,16)
             curl.rotation_euler[1]=random.uniform(-.5,.5)
-    for i in range(11):
-        xx=x-.40+i*.08
-        ball("Curly fringe",(xx,-.33,2.88+random.uniform(-.035,.035)),(.075,.075,.10),hair,24,16)
+    for i in range(13):
+        xx=x-.39+i*.065
+        ball("Curly fringe",(xx,-.345,2.86+random.uniform(-.025,.025)),(.058,.060,.078),hair,24,16)
     # drawstrings
     for side in (-1,1):
         stroke("Hood drawstring",[(x+side*.10,-.37,1.98),(x+side*.12,-.39,1.78),(x+side*.13,-.39,1.69)],stitch,.012)
@@ -161,7 +165,7 @@ def man(M):
     for f,z in ((1,1.43),(18,1.47),(36,1.43),(54,1.47),(72,1.43),(90,1.47),(108,1.43),(120,1.43)):
         torso.location.z=z; torso.keyframe_insert(data_path="location",frame=f)
     sleeve,hand,side,sx=shoulders[1]
-    animate_rotation(sleeve,[(1,(0,0,0)),(18,(0,0,-.08)),(32,(0,0,-.30)),(48,(0,0,-.18)),(64,(0,0,-.34)),(82,(0,0,-.10)),(100,(0,0,0)),(120,(0,0,0))])
+    # Sleeve remains attached in its modeled pose; rotate its mesh about its own shoulder pivot in a later rig pass.
     animate_location(hand,[(1,(sx+.23,-.16,1.15)),(32,(sx+.30,-.16,1.42)),(48,(sx+.30,-.16,1.38)),(64,(sx+.30,-.16,1.43)),(82,(sx+.23,-.16,1.15)),(120,(sx+.23,-.16,1.15))])
     animate_rotation(head,[(1,(0,0,0)),(28,(0,0,.035)),(52,(0,0,-.035)),(78,(0,0,.02)),(120,(0,0,0))])
 
@@ -234,8 +238,8 @@ def environment(M):
 def main():
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     skin=clay("Peach skin clay",(.62,.34,.25),.92,.09)
-    hoodie=clay("Charcoal hoodie clay",(.025,.032,.048),.96,.015)
-    hair=clay("Espresso hair clay",(.045,.025,.021),.94,.01)
+    hoodie=clay("Charcoal hoodie clay",(.075,.082,.095),.96,.015)
+    hair=clay("Espresso hair clay",(.035,.020,.018),.94,.01)
     dark=clay("Dark detail clay",(.025,.018,.016),.84,.01)
     white=clay("Warm ivory eye clay",(.95,.88,.76),.58,.015)
     iris=clay("Brown iris clay",(.19,.105,.065),.65,.01)
