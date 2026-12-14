@@ -89,7 +89,7 @@ def call_tool(name, arguments, api_key, timeout=180):
 def collect_job(result, api_key, timeout=240, poll_interval=5):
     deadline = time.monotonic() + timeout
     current = result
-    while current.get("status") == "pending" or current.get("jobId") or current.get("job_id"):
+    while current.get("status") == "pending":
         job_id = current.get("jobId") or current.get("job_id")
         if not job_id:
             break
