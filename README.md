@@ -82,3 +82,8 @@ python3 tools/threews_rig.py \
 ```
 
 The rig client uses the `/api/mcp-studio` JSON-RPC endpoint with the same free-account API key (`THREE_WS_API_KEY`) and downloads the returned rigged GLB. The input must be a reachable HTTPS GLB containing a roughly humanoid figure (head, torso, two arms and two legs). This operation adds a skeleton and skin weights; it does not create acting, facial performance, or motion by itself. The resulting file can be imported through the existing storyboard `model_path` support. Validate the rig and inspect the mesh before using it in a production render.
+
+
+## Production-readiness gate
+
+The GitHub Actions push preview is explicitly a **prototype preview**. It is not proof that storyboard assets or acting have been generated. Full MP4 rendering is fail-closed: every character/prop must reference a valid repository model file, and every storyboard action must bind an `animation_clip`. Until the model-generation and rig/action compiler stages are connected and visually validated, the full render is intentionally blocked rather than exporting a misleading static/prototype video. The optional three.ws generation step runs only when manually requested; its Cloudflare 403 response is not swallowed.
