@@ -177,9 +177,29 @@ def man(M):
     ball("Rounded nose tip",(x,-.495,2.48),(.09,.075,.07),skin)
     stroke("Smile upper",[(x-.12,-.447,2.31),(x,-.47,2.285),(x+.12,-.447,2.31)],dark,.014)
     stroke("Smile lower",[(x-.065,-.455,2.275),(x,-.46,2.26),(x+.065,-.455,2.275)],blush,.009)
-    # Hand-formed curls sit OUTSIDE the actual head ellipsoid.
-    # The previous layout used a smaller, offset ellipsoid, burying most curls
-    # inside the head and leaving a smooth dome exposed between them.
+    # A continuous dark-clay scalp shell is the foundation of the hairstyle.
+    # Individual curls alone leave gaps that expose the smooth scalp as a gray dome.
+    cap_verts=[]; cap_faces=[]
+    cap_steps=18; cap_sides=96; theta_max=1.92
+    for row in range(cap_steps+1):
+        theta=theta_max*row/cap_steps
+        for col in range(cap_sides):
+            phi=math.tau*col/cap_sides
+            cap_verts.append((x+math.sin(theta)*math.cos(phi)*.526,
+                              -.035+math.sin(theta)*math.sin(phi)*.422,
+                              2.56+math.cos(theta)*.568))
+    for row in range(cap_steps):
+        for col in range(cap_sides):
+            a=row*cap_sides+col; b=row*cap_sides+(col+1)%cap_sides
+            cap_faces.append((a,b,b+cap_sides,a+cap_sides))
+    cap_mesh=bpy.data.meshes.new("Continuous sculpted scalp shell mesh")
+    cap_mesh.from_pydata(cap_verts,[],cap_faces); cap_mesh.materials.append(hair)
+    cap=bpy.data.objects.new("Continuous dark clay hair foundation",cap_mesh)
+    bpy.context.collection.objects.link(cap)
+    for poly in cap_mesh.polygons: poly.use_smooth=True
+    cap_sub=cap.modifiers.new("Soft molded scalp surface","SUBSURF"); cap_sub.levels=2
+    # Hand-formed curls sit outside this shell, so the hairstyle reads as one
+    # continuous mass even between the individual sculpted locks.
     curl_count=420
     golden_angle=math.pi*(3-math.sqrt(5))
     for i in range(curl_count):
