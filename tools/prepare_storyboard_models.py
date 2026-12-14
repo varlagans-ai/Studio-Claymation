@@ -7,8 +7,7 @@ from pathlib import Path
 # before importing sibling modules through the tools namespace.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools.threews_generator import generate_model_url
-from tools.threews_rig import rig_model
+from tools.threews_generator import generate_model
 
 def safe_id(value: str) -> str:
     value=re.sub(r"[^A-Za-z0-9_-]+","_",value.strip()).strip("_")
@@ -38,9 +37,8 @@ def prepare_storyboard(storyboard_path: str, output_dir: str, api_key: str) -> i
                 +description+". Hand-molded plasticine material, softly rounded sculpted forms, clear separated arms and legs, "
                 "anatomically readable hands and feet, neutral symmetrical A-pose, facing forward, single character only, "
                 "no props, no scenery, centered, clean mesh suitable for humanoid auto-rigging.")
-            print(f"THREEWS_GENERATE_START {cid}"); source_url=generate_model_url(prompt,api_key)
-            print(f"THREEWS_RIG_START {cid}"); rig_model(source_url,final_path,api_key)
-            print(f"THREEWS_CHARACTER_READY {cid}: {relative_path}")
+            print(f"THREEWS_GENERATE_START {cid}"); generate_model(prompt,final_path,api_key)
+            print(f"THREEWS_CHARACTER_DRAFT_READY {cid}: {relative_path} (local Blender auto-rig follows on import)")
         else: print(f"THREEWS_CHARACTER_REUSE {cid}: {relative_path}")
         for shot in data.get("shots",[]):
             for item in shot.get("characters",[]):
