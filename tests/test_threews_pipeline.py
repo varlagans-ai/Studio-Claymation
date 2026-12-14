@@ -1,64 +1,55 @@
-import json
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import threews_rig
+from tools import threews_mcp, threews_rig
+
+
+class ThreeWSMCPTests(unittest.TestCase):
+    def test_extracts_structured_content(self):
+        value = threews_mcp._decode_payload({
+            "result": {"structuredContent": {"glbUrl": "https://three.ws/model.glb"}}
+        })
+        self.assertEqual(value["glbUrl"], "https://three.ws/model.glb")
+
+    def test_rejects_json_rpc_error(self):
+        with self.assertRaisesRegex(threews_mcp.ThreeWSMCPError, "account required"):
+            threews_mcp._decode_payload({
+                "error": {"message": "account required"}
+            })
+
+    def test_requires_account_key_for_generation(self):
+        with self.assertRaisesRegex(threews_mcp.ThreeWSMCPError, "THREE_WS_API_KEY"):
+            threews_mcp.call_tool("forge_free", {"prompt": "clay person"}, "")
+
+    def test_collects_pending_job(self):
+        with patch.object(threews_mcp, "call_tool", side_effect=[
+            {"status": "pending", "jobId": "job-1"},
+            {"status": "done", "glbUrl": "https://three.ws/model.glb"},
+        ]) as call:
+            result = threews_mcp.collect_job(
+                {"status": "pending", "jobId": "job-1"}, "test-key", poll_interval=0
+            )
+        self.assertEqual(result["status"], "done")
+        self.assertEqual(call.call_args.args[0], "check_job")
 
 
 class ThreeWSRigTests(unittest.TestCase):
-    def test_extracts_structured_rigged_url(self):
-        self.assertEqual(
-            threews_rig._extract_rigged_url({
-                "result": {
-                    "structuredContent": {
-                        "riggedGlbUrl": "https://three.ws/cdn/rigged.glb"
-                    }
-                }
-            }),
-            "https://three.ws/cdn/rigged.glb",
-        )
-
-    def test_rejects_mcp_error(self):
-        with self.assertRaisesRegex(threews_rig.ThreeWSRigError, "rigger menolak"):
-            threews_rig._extract_rigged_url({
-                "isError": True,
-                "content": [{"type": "text", "text": "rigger menolak model"}],
-            })
-
     def test_rejects_non_https_source(self):
         with self.assertRaisesRegex(threews_rig.ThreeWSRigError, "HTTPS"):
-            threews_rig.rig_model("http://example.com/model.glb", "unused.glb")
+            threews_rig.rig_model("http://example.com/model.glb", "unused.glb", "test-key")
 
-    def test_rigs_and_downloads_valid_glb(self):
-        class FakeResponse:
-            def __init__(self, payload):
-                self.payload = payload
-            def __enter__(self):
-                return self
-            def __exit__(self, *args):
-                return False
-            def read(self):
-                return self.payload
-
-        def fake_urlopen(request, timeout=0):
-            if request.full_url == threews_rig.MCP_URL:
-                return FakeResponse(json.dumps({
-                    "result": {"structuredContent": {
-                        "riggedGlbUrl": "https://three.ws/cdn/rigged.glb"
-                    }}
-                }).encode())
-            return FakeResponse(b"glTF" + b"valid-test-payload")
-
-        with tempfile.TemporaryDirectory() as root:
-            output = Path(root) / "rigged" / "character.glb"
-            with patch.object(threews_rig, "urlopen", side_effect=fake_urlopen):
-                result = threews_rig.rig_model(
-                    "https://three.ws/cdn/source.glb", output
-                )
-            self.assertEqual(result, output)
-            self.assertTrue(output.read_bytes().startswith(b"glTF"))
+    def test_calls_rig_mesh_and_downloads_result(self):
+        with patch.object(threews_rig, "call_tool", return_value={
+            "status": "done", "riggedGlbUrl": "https://three.ws/cdn/rigged.glb"
+        }) as call, patch.object(threews_rig, "collect_job", side_effect=lambda x, key: x), \
+             patch.object(threews_rig, "_download_glb", return_value=Path("rigged.glb")) as download:
+            result = threews_rig.rig_model(
+                "https://three.ws/cdn/source.glb", "rigged.glb", "test-key"
+            )
+        self.assertEqual(result, Path("rigged.glb"))
+        self.assertEqual(call.call_args.args[0], "rig_mesh")
+        download.assert_called_once_with("https://three.ws/cdn/rigged.glb", "rigged.glb")
 
 
 if __name__ == "__main__":
