@@ -93,8 +93,9 @@ def generate_model(prompt: str, output_path: str | Path, api_key: str,
 
     glb_url = result["glbUrl"]
     parsed = urlparse(glb_url)
-    if parsed.scheme != "https" or not parsed.hostname:
-        raise ThreeWSGenerationError("URL GLB hasil generasi bukan HTTPS yang valid.")
+    if (parsed.scheme != "https" or not parsed.hostname
+            or not (parsed.hostname == "three.ws" or parsed.hostname.endswith(".three.ws"))):
+        raise ThreeWSGenerationError("URL GLB harus HTTPS dari domain three.ws.")
 
     request = Request(glb_url, headers={"User-Agent": "Studio-Claymation/1.0"})
     try:
