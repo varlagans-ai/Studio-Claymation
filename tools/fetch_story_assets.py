@@ -22,9 +22,14 @@ save(male["download_url"], ROOT / "human" / male["name"])
 for item in male_json.get("buffers", []) + male_json.get("images", []):
     uri = item.get("uri")
     if not uri or uri.startswith("data:"): continue
-    asset = next((x for x in listing if x["name"] == pathlib.PurePosixPath(uri).name), None)
+    filename = pathlib.PurePosixPath(uri).name
+    asset = next((x for x in listing if x["name"] == filename), None)
+    # Quaternius glTF references some textures as *_png.png although the file is *.png.
+    if asset is None and "_png." in filename:
+        corrected = filename.replace("_png.", ".")
+        asset = next((x for x in listing if x["name"] == corrected), None)
     if asset is None: raise RuntimeError("Missing referenced human asset: " + uri)
-    save(asset["download_url"], ROOT / "human" / pathlib.PurePosixPath(uri).name)
+    save(asset["download_url"], ROOT / "human" / filename)
 save("https://raw.githubusercontent.com/Vuena/free-low-poly-animals-cc0/main/GLB/animal_cat.glb",
      ROOT / "cat" / "animal_cat.glb")
 save("https://raw.githubusercontent.com/Vuena/free-low-poly-animals-cc0/main/LICENSE",
