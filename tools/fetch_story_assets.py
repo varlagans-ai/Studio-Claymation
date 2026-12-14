@@ -65,4 +65,20 @@ for item in gltf.get("buffers", []) + gltf.get("images", []):
     "These are starter assets, not the final clay character designs. Check source licenses again before distributing a release.\n",
     encoding="utf-8",
 )
+cat_url = "https://raw.githubusercontent.com/Vuena/free-low-poly-animals-cc0/main/GLB/animal_cat.glb"
+cat_path = ROOT / "cat" / "animal_cat.glb"
+cat_path.parent.mkdir(parents=True, exist_ok=True)
+cat_bytes = get(cat_url)
+if not cat_bytes:
+    raise RuntimeError("Empty cat GLB: " + cat_url)
+cat_path.write_bytes(cat_bytes)
+print("Downloaded %s (%d bytes)" % (cat_path, len(cat_bytes)))
+
+(ROOT / "ASSET_SOURCES.md").write_text(
+    "# Asset sources and licenses\\n\\n"
+    "- Human base: Quaternius Universal Base Characters, CC0 1.0. Original pack: https://quaternius.com/packs/universalbasecharacters ; glTF mirror: https://github.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender\\n"
+    "- Cat starter: Vuena Free Low Poly Animals, CC0 1.0: https://github.com/Vuena/free-low-poly-animals-cc0 (GLB/animal_cat.glb).\\n"
+    "These are starter assets, not the final clay character designs. Check source licenses again before distributing a release.\\n",
+    encoding="utf-8",
+)
 print("Asset bootstrap complete.")
