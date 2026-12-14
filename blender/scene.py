@@ -286,8 +286,12 @@ def import_storyboard_models(storyboard, project_root, timeline=None):
         anchor.location = transform["location"]
         anchor.rotation_euler = tuple(math.radians(v) for v in transform["rotation_degrees"])
         anchor.scale = transform["scale"]
+        # Preserve the model's internal hierarchy. In particular, a skinned
+        # mesh must remain parented to its armature; parenting every imported
+        # object directly to the anchor silently disconnects the rig.
         for obj in imported:
-            obj.parent = anchor
+            if obj.parent not in imported:
+                obj.parent = anchor
 
         imported_collection = bpy.data.collections.new(
             f"Storyboard {record['type']} - {record['id']}"
@@ -321,7 +325,9 @@ def import_storyboard_models(storyboard, project_root, timeline=None):
         imported_report.append({
             "type": record["type"], "id": record["id"],
             "model_path": record["model_path"],
-            "object_count": len(imported), "used_in_shots": record["used_in_shots"],
+            "object_count": len(imported),
+            "armature_count": sum(1 for obj in imported if obj.type == "ARMATURE"),
+            "used_in_shots": record["used_in_shots"],
         })
 
     if any(item["type"] == "character" for item in imported_report):
