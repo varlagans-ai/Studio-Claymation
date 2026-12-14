@@ -4,6 +4,19 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Preview satu frame atau render video penuh"
+        required: true
+        type: choice
+        options:
+          - preview
+          - full
+        default: preview
+
+concurrency:
+  group: studio-claymation-render
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -11,20 +24,38 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Install Blender and FFmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y blender ffmpeg libegl1 libgl1
-      - name: Render animation
+      - name: Render preview frame
+        if: github.event_name == 'push' || inputs.mode == 'preview'
+        env:
+          STUDIO_PREVIEW: "1"
+        run: |
+          mkdir -p output
+          blender --background --factory-startup --python blender/scene.py
+          test -s output/preview.png
+      - name: Render full animation
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
         run: |
           mkdir -p output
           blender --background --factory-startup --python blender/scene.py
           ffmpeg -y -framerate 24 -i output/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart output/studio_claymation.mp4
           test -s output/studio_claymation.mp4
+      - name: Upload preview
+        if: github.event_name == 'push' || inputs.mode == 'preview'
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-claymation-preview
+          path: output/preview.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload MP4
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
         uses: actions/upload-artifact@v4
         with:
           name: studio-claymation-video
