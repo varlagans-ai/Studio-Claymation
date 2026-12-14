@@ -161,20 +161,32 @@ def man(M):
         shoulders.append((sleeve,hand,side,sx))
     # Face: broad cheeks, eye sockets, eyelids, nose, shaped smile
     head=ball("Large sculpted head",(x,-.035,2.56),(.51,.405,.55),skin,72,48)
-    # Dark clay cap hides exposed skin between curls, but stops above the forehead.
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=40, location=(x,-.035,2.56))
-    hair_cap=bpy.context.object
-    hair_cap.name="Dark clay hair cap under curls"
-    hair_cap.scale=(.522,.417,.562)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    bm=bmesh.new()
-    bm.from_mesh(hair_cap.data)
-    bmesh.ops.delete(bm, geom=[face for face in bm.faces if face.calc_center_median().z < .47], context="FACES")
-    bm.to_mesh(hair_cap.data)
-    bm.free()
-    hair_cap.data.materials.append(hair)
-    cap_solid=hair_cap.modifiers.new("Soft clay cap thickness","SOLIDIFY")
-    cap_solid.thickness=.018
+    # Build an explicit upper-scalp shell. Avoid boolean/deletion on a UV sphere:
+    # the old face-removal left a large smooth dome visible above the curls.
+    cap_verts=[]; cap_faces=[]
+    cap_rings=24; cap_sides=96
+    for ri in range(cap_rings+1):
+        theta=(math.pi*.54)*ri/cap_rings
+        for si in range(cap_sides):
+            phi=math.tau*si/cap_sides
+            cap_verts.append((x+math.sin(theta)*.522*math.cos(phi),
+                              -.035+math.sin(theta)*.417*math.sin(phi),
+                              2.56+math.cos(theta)*.562))
+    for ri in range(cap_rings):
+        for si in range(cap_sides):
+            a=ri*cap_sides+si
+            b=ri*cap_sides+(si+1)%cap_sides
+            cap_faces.append((a,b,b+cap_sides,a+cap_sides))
+    cap_mesh=bpy.data.meshes.new("Upper scalp shell mesh")
+    cap_mesh.from_pydata(cap_verts,[],cap_faces)
+    cap_mesh.materials.append(hair)
+    for poly in cap_mesh.polygons:
+        poly.material_index=0
+        poly.use_smooth=True
+    hair_cap=bpy.data.objects.new("Dark clay upper scalp shell",cap_mesh)
+    bpy.context.collection.objects.link(hair_cap)
+    cap_solid=hair_cap.modifiers.new("Thin handmade clay shell","SOLIDIFY")
+    cap_solid.thickness=.012
     for side in (-1,1):
         ball("Ear",(x+side*.49,-.035,2.55),(.105,.12,.15),skin)
         ball("Ear inset",(x+side*.515,-.145,2.55),(.045,.022,.075),blush)
