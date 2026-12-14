@@ -1,4 +1,5 @@
-import bpy, math, os, random, bmesh
+import bpy, math, os, random, bmesh, sys
+from pathlib import Path
 from mathutils import Vector
 
 # STUDIO CLAYMATION v2 — sculpted silhouettes, tactile clay, readable motion
@@ -197,6 +198,84 @@ def environment(M):
             o=bpy.context.object; o.name="Irregular courtyard tile"; o.dimensions=(.51,.44,.025); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); o.data.materials.append(stone)
             b=o.modifiers.new("Soft tile corners","BEVEL"); b.width=.025; b.segments=3
 
+
+def apply_storyboard_timeline(scene, camera):
+    """Apply storyboard shot timing and camera blocking to the current prototype set.
+
+    Character, prop, and location descriptions remain metadata until dedicated
+    asset builders are connected; this function only controls timeline/camera.
+    """
+    tools_dir = str(Path(__file__).resolve().parents[1] / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    from storyboard_engine import load_storyboard, compile_timeline, blender_resolution
+
+    storyboard_path = os.environ.get("STUDIO_STORYBOARD", "storyboard/example.json")
+    data = load_storyboard(storyboard_path)
+    timeline = compile_timeline(data)
+    scene.frame_start = timeline["frame_start"]
+    scene.frame_end = timeline["frame_end"]
+    scene.render.fps = timeline["fps"]
+    scene.render.resolution_x, scene.render.resolution_y = blender_resolution(
+        timeline["aspect_ratio"], long_edge=960
+    )
+
+    base_location = Vector((0.0, -9.8, 2.85))
+    shot_scale = {"wide": 5.35, "establishing": 5.35, "medium": 4.65,
+                  "medium_two_shot": 4.9, "close_up": 3.65, "closeup": 3.65,
+                  "over_shoulder": 4.2, "low_angle": 4.8}
+    for shot in timeline["shots"]:
+        camera_spec = shot.get("camera") or {}
+        shot_type = camera_spec.get("shot", "wide")
+        scale = float(camera_spec.get("ortho_scale", shot_scale.get(shot_type, 5.0)))
+        target = camera_spec.get("target", [0.0, 1.0, 1.83])
+        if not isinstance(target, (list, tuple)) or len(target) != 3:
+            raise ValueError(f"Shot {shot['shot_index']} camera.target must contain 3 numbers")
+        target = Vector(tuple(float(v) for v in target))
+        loc = base_location.copy()
+        if shot_type in ("close_up", "closeup"):
+            loc.y = -7.2
+            target.z += 0.35
+        elif shot_type == "low_angle":
+            loc.z = 1.55
+            target.z -= 0.25
+        elif shot_type == "over_shoulder":
+            loc.x = -1.15
+            target.x -= 0.25
+
+        movement = camera_spec.get("movement", "static")
+        start_scale, end_scale = scale, scale
+        if movement == "slow_push_in":
+            end_scale = scale * 0.88
+        elif movement == "slow_pull_out":
+            start_scale = scale * 0.88
+        start = shot["start_frame"]
+        end = shot["end_frame"]
+        camera.location = loc
+        aim(camera, target)
+        camera.data.ortho_scale = start_scale
+        camera.keyframe_insert(data_path="location", frame=start)
+        camera.keyframe_insert(data_path="rotation_euler", frame=start)
+        camera.data.keyframe_insert(data_path="ortho_scale", frame=start)
+        camera.data.ortho_scale = end_scale
+        camera.keyframe_insert(data_path="location", frame=end)
+        camera.keyframe_insert(data_path="rotation_euler", frame=end)
+        camera.data.keyframe_insert(data_path="ortho_scale", frame=end)
+
+    if camera.animation_data and camera.animation_data.action:
+        for fc in camera.animation_data.action.fcurves:
+            for key in fc.keyframe_points:
+                key.interpolation = "BEZIER"
+    if camera.data.animation_data and camera.data.animation_data.action:
+        for fc in camera.data.animation_data.action.fcurves:
+            for key in fc.keyframe_points:
+                key.interpolation = "BEZIER"
+    scene.frame_set(scene.frame_start)
+    print(f"Storyboard '{data['title']}' loaded: {len(timeline['shots'])} shots, "
+          f"{scene.frame_end} frames at {scene.render.fps} fps, "
+          f"{scene.render.resolution_x}x{scene.render.resolution_y}")
+
+
 def main():
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     skin=clay("Peach skin clay",(.62,.34,.25),.92,.09)
@@ -227,6 +306,7 @@ def main():
         bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object; l.name=name; l.data.energy=power; l.data.shape="DISK"; l.data.size=size; l.data.color=color; aim(l,target)
     bpy.ops.object.camera_add(location=(0.0,-9.8,2.85)); cam=bpy.context.object; aim(cam,(0,1.0,1.83)); cam.data.type="ORTHO"; cam.data.ortho_scale=5.35; bpy.context.scene.camera=cam
     scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=120; scene.render.fps=24
+    apply_storyboard_timeline(scene, cam)
     engines={i.identifier for i in scene.render.bl_rna.properties["engine"].enum_items}
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
     scene.render.resolution_x=540; scene.render.resolution_y=960; scene.render.resolution_percentage=100
