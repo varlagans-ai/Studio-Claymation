@@ -2,7 +2,7 @@ name: Render Claymation
 
 on:
   push:
-    branches: [main, rebuild-organic-claymation]
+    branches: [main, rebuild-organic-claymation, integrate/blender-ai-character-pipeline]
   workflow_dispatch:
     inputs:
       mode:
@@ -24,28 +24,28 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Install Blender and FFmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y blender ffmpeg libegl1 libgl1
-      - name: Render preview frame
+      - name: Render integrated scene preview
         if: github.event_name == 'push' || inputs.mode == 'preview'
         env:
           STUDIO_PREVIEW: "1"
         run: |
           mkdir -p output
-          blender --background --factory-startup --python blender/scene_v3.py
+          blender --background --factory-startup --python blender/scene.py
           test -s output/preview.png
-      - name: Render full animation
+      - name: Render full integrated animation
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
         env:
           STUDIO_PREVIEW: "0"
         run: |
           mkdir -p output
-          blender --background --factory-startup --python blender/scene_v3.py
+          blender --background --factory-startup --python blender/scene.py
           ffmpeg -y -framerate 24 -i output/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart output/studio_claymation.mp4
           test -s output/studio_claymation.mp4
       - name: Upload preview
