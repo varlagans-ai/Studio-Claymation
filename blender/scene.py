@@ -631,9 +631,13 @@ def main():
             ],
         })
     os.makedirs("output", exist_ok=True)
-    torso_diag = next((item for item in head_diag if item["name"] == "One-piece tailored hoodie torso"), None)
-    if torso_diag is None or torso_diag["bounds_max"][2] > 2.30:
-        raise RuntimeError("Torso geometry intrudes into the head region: " + json.dumps(torso_diag))
+    torso_obj = bpy.data.objects.get("One-piece tailored hoodie torso")
+    if torso_obj is None:
+        raise RuntimeError("Expected hoodie torso mesh was not created")
+    torso_corners = [torso_obj.matrix_world @ Vector(corner) for corner in torso_obj.bound_box]
+    torso_top = max(v.z for v in torso_corners)
+    if torso_top > 2.30:
+        raise RuntimeError("Torso geometry intrudes into the head region: top_z=" + str(torso_top))
     with open("output/head_diagnostics.json", "w", encoding="utf-8") as diag_file:
         json.dump(head_diag, diag_file, indent=2)
     print("HEAD_DIAGNOSTICS " + json.dumps(head_diag))
