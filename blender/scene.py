@@ -444,15 +444,27 @@ def main():
     stone=clay("Stone pavers",(.36,.30,.24),.98,.01)
     environment((wall,trim,wood,glass,pot,leaf,ground,stone))
     man((skin,hoodie,hair,dark,white,iris,blush,stitch))
-    # Diagnostic inventory for the unexplained smooth shape above the hairline.
+    # Full head-region inventory: include the head center and non-mesh objects,
+    # and report world bounds plus material colors to identify the gray cap source.
     for candidate in bpy.context.scene.objects:
-        if candidate.type not in {"LIGHT", "CAMERA"}:
-            loc=tuple(round(float(v),3) for v in candidate.location)
-            dims=tuple(round(float(v),3) for v in candidate.dimensions)
-            if 2.75 <= candidate.location.z <= 4.0 and abs(candidate.location.x + .72) < 1.25:
-                mats=[slot.material.name if slot.material else None for slot in candidate.material_slots]
-                print("HEAD_OBJECT_DIAG", candidate.name, candidate.type, "loc", loc,
-                      "dims", dims, "materials", mats)
+        if candidate.type in {"LIGHT", "CAMERA"}:
+            continue
+        loc=tuple(round(float(v),3) for v in candidate.location)
+        dims=tuple(round(float(v),3) for v in candidate.dimensions)
+        if abs(candidate.location.x + .72) < 1.45 and candidate.location.z > 2.15:
+            try:
+                corners=[candidate.matrix_world @ Vector(corner) for corner in candidate.bound_box]
+                bounds=tuple(round(float(v),3) for v in (
+                    min(p.z for p in corners), max(p.z for p in corners),
+                    min(p.x for p in corners), max(p.x for p in corners)))
+            except Exception:
+                bounds=None
+            mats=[]
+            for slot in candidate.material_slots:
+                mat=slot.material
+                mats.append((mat.name, tuple(round(float(v),3) for v in mat.diffuse_color[:3])) if mat else None)
+            print("HEAD_OBJECT_FULL_DIAG", candidate.name, candidate.type, "loc", loc,
+                  "dims", dims, "zmin_zmax_xmin_xmax", bounds, "materials", mats)
     world=bpy.data.worlds.new("Warm cinematic world"); bpy.context.scene.world=world; world.use_nodes=True
     world.node_tree.nodes["Background"].inputs["Color"].default_value=(.20,.15,.11,1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value=.28
