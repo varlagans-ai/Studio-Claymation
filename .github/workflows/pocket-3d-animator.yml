@@ -1,0 +1,34 @@
+name: Pocket 3D Animator Build
+on:
+  push:
+    branches: [android-3d-studio-prototype]
+    paths:
+      - 'android-3d-studio/**'
+      - '.github/workflows/pocket-3d-animator.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-3d-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: android-3d-studio/package-lock.json
+      - name: Install dependencies
+        run: npm install
+      - name: Build mobile web app
+        run: npm run build
+      - name: Upload installable web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-3d-animator-web
+          path: android-3d-studio/dist/
+          if-no-files-found: error
+          retention-days: 14
