@@ -1,4 +1,4 @@
-"""Small authenticated JSON-RPC client for the free three.ws MCP Studio."""
+"""Keyless JSON-RPC client for the free three.ws MCP Studio."""
 from __future__ import annotations
 
 import json
@@ -53,11 +53,9 @@ def _decode_payload(raw):
     return result
 
 
-def call_tool(name, arguments, api_key, timeout=180):
-    if not api_key or not api_key.strip():
-        raise ThreeWSMCPError(
-            "THREE_WS_API_KEY belum diatur. Buat akun three.ws gratis dan API key dengan izin membuat model."
-        )
+def call_tool(name, arguments, api_key=None, timeout=180):
+    # /api/mcp-studio is explicitly public and keyless. Do not send a bearer
+    # token here: authenticated requests can be routed through account scopes.
     payload = {
         "jsonrpc": "2.0",
         "id": 1,
@@ -70,7 +68,6 @@ def call_tool(name, arguments, api_key, timeout=180):
         headers={
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "Authorization": f"Bearer {api_key.strip()}",
         },
         method="POST",
     )
@@ -81,7 +78,7 @@ def call_tool(name, arguments, api_key, timeout=180):
         detail = exc.read().decode("utf-8", errors="replace")[:500]
         if exc.code in (401, 403):
             raise ThreeWSMCPError(
-                "Akun/API key three.ws belum terautentikasi atau tidak punya izin avatars:write."
+                f"Endpoint three.ws Studio menolak permintaan (HTTP {exc.code}): {detail}"
             ) from exc
         if exc.code == 429:
             raise ThreeWSMCPError("Batas gratis three.ws tercapai. Tunggu reset kuota.") from exc
@@ -91,7 +88,7 @@ def call_tool(name, arguments, api_key, timeout=180):
     return _decode_payload(raw)
 
 
-def collect_job(result, api_key, timeout=240, poll_interval=5):
+def collect_job(result, api_key=None, timeout=240, poll_interval=5):
     deadline = time.monotonic() + timeout
     current = result
     while current.get("status") == "pending":

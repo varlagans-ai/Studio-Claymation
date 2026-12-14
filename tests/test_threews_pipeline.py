@@ -18,9 +18,16 @@ class ThreeWSMCPTests(unittest.TestCase):
                 "error": {"message": "account required"}
             })
 
-    def test_requires_account_key_for_generation(self):
-        with self.assertRaisesRegex(threews_mcp.ThreeWSMCPError, "THREE_WS_API_KEY"):
-            threews_mcp.call_tool("forge_free", {"prompt": "clay person"}, "")
+    def test_studio_call_is_keyless_and_sends_no_authorization_header(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return b'{"result":{"structuredContent":{"ok":true}}}'
+        with patch.object(threews_mcp, "urlopen", return_value=Response()) as send:
+            result = threews_mcp.call_tool("forge_free", {"prompt": "clay person"})
+        self.assertTrue(result["ok"])
+        request = send.call_args.args[0]
+        self.assertIsNone(request.get_header("Authorization"))
 
     def test_collects_pending_job(self):
         with patch.object(threews_mcp, "call_tool", side_effect=[
