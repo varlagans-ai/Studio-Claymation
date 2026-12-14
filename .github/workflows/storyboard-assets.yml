@@ -19,7 +19,7 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender libegl1 libgl1
+          sudo apt-get install -y blender libegl1 libgl1 python3-numpy
       - name: Download CC0 starter characters
         run: python3 tools/fetch_story_assets.py
       - name: Validate storyboard template
