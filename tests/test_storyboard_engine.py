@@ -154,10 +154,6 @@ class ModelAssetPipelineTests(unittest.TestCase):
             collect_model_references(self.story)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 from unittest.mock import patch
 from tools import threews_generator
 
@@ -218,3 +214,8 @@ class ThreeWSGeneratorTests(unittest.TestCase):
             with patch.object(threews_generator, "urlopen", side_effect=fake_urlopen):
                 with self.assertRaisesRegex(threews_generator.ThreeWSGenerationError, "bukan GLB"):
                     threews_generator.generate_model("a clay prop", Path(root) / "bad.glb", "test-key")
+
+
+
+if __name__ == "__main__":
+    unittest.main()
