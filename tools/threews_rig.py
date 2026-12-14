@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -40,11 +41,11 @@ def rig_model(glb_url: str, output_path: str | Path, api_key: str) -> Path:
     if source.scheme != "https" or not source.hostname:
         raise ThreeWSRigError("Sumber model harus URL HTTPS publik.")
     try:
-        result = call_tool("rig_mesh", {"glb_url": glb_url}, api_key)
+        result = call_tool("rig_mesh", {"glb_url": glb_url, "idempotency_key": "studio-claymation-rig-" + hashlib.sha256(glb_url.encode("utf-8")).hexdigest()[:32]}, api_key)
         result = collect_job(result, api_key)
     except ThreeWSMCPError as exc:
         raise ThreeWSRigError(str(exc)) from exc
-    rigged_url = result.get("riggedGlbUrl") or result.get("glbUrl") or result.get("glb_url")
+    rigged_url = result.get("riggedGlbUrl") or result.get("rigged_glb_url") or result.get("glbUrl") or result.get("glb_url")
     if not rigged_url:
         raise ThreeWSRigError(
             "three.ws belum memberikan URL GLB hasil rig. Respons: " + str(result)[:500]
