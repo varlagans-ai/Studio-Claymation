@@ -17,11 +17,11 @@ No animal, character, or single story is mandatory. Each production should defin
 - Validator and timeline compiler: `tools/storyboard_engine.py`
 - Automated tests: `tests/test_storyboard_engine.py`
 
-The data layer validates shot descriptions, character IDs and descriptions, locations, props, actions, frame rates, aspect ratios, and compiles sequential frame ranges.
+The data layer validates shot descriptions, character IDs and descriptions, locations, props, actions, frame rates, aspect ratios, and compiles sequential frame ranges. Blender now reads this storyboard to set the overall duration, output aspect ratio, frame rate, and per-shot camera framing / push-in or pull-out keyframes.
 
 ## Rendering
 
-The current Blender scene in `blender/scene.py` is still a prototype scene, not yet a fully storyboard-driven character/prop generator. The storyboard compiler is the first tested foundation; connecting every storyboard field to reusable Blender character, prop, environment, rig, camera, and animation builders remains active work.
+The current Blender scene in `blender/scene.py` is still a prototype scene, not yet a fully storyboard-driven character/prop generator. The storyboard camera/timeline connection is an early integration step only. Character descriptions, props, locations, and action text are not yet converted into generated 3D assets or rigged performances; reusable character, prop, environment, rig, and action builders remain active work.
 
 Run the automated storyboard tests locally with:
 
