@@ -446,6 +446,18 @@ def main():
     stone=clay("Stone pavers",(.36,.30,.24),.98,.01)
     environment((wall,trim,wood,glass,pot,leaf,ground,stone))
     man((skin,hoodie,hair,dark,white,iris,blush,stitch))
+    # Final scene-level guard: remove any oversized legacy scalp mesh accidentally
+    # left outside the prototype collection by older scene builders.
+    for candidate in list(bpy.context.scene.objects):
+        if candidate.type != "MESH" or candidate.name == "Large sculpted head":
+            continue
+        dims=candidate.dimensions
+        loc=candidate.location
+        if (-1.35 < loc.x < -.10 and -0.35 < loc.y < .55 and 2.85 < loc.z < 3.65
+                and .68 < dims.x < 1.55 and .48 < dims.y < 1.25 and .25 < dims.z < 1.25):
+            print("SCALP_DIAGNOSTIC removing oversized head-top mesh:", candidate.name,
+                  tuple(round(v,3) for v in dims), tuple(round(v,3) for v in loc))
+            bpy.data.objects.remove(candidate, do_unlink=True)
     world=bpy.data.worlds.new("Warm cinematic world"); bpy.context.scene.world=world; world.use_nodes=True
     world.node_tree.nodes["Background"].inputs["Color"].default_value=(.20,.15,.11,1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value=.28
