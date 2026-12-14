@@ -13,6 +13,9 @@ human_meshes = [o for o in human_objects if o.type == "MESH"]
 human_rigs = [o for o in human_objects if o.type == "ARMATURE"]
 if not human_meshes or not human_rigs:
     raise RuntimeError("Human starter did not import with both mesh and armature")
+bone_count = sum(len(rig.data.bones) for rig in human_rigs)
+if bone_count < 10:
+    raise RuntimeError("Human starter armature has too few bones: %d" % bone_count)
 for obj in human_objects: obj.location.x -= 1.15
 actions = list(bpy.data.actions)
 if not actions: raise RuntimeError("No animation actions imported from starter GLBs")
