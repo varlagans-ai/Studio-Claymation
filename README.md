@@ -51,7 +51,7 @@ A storyboard character or prop can reference a model file already stored inside 
 }
 ```
 
-Supported formats are GLB, glTF, FBX, OBJ, and BLEND. Paths must remain inside the repository, and the referenced file must exist. Blender imports explicitly assigned models, applies the transform, reuses a stable ID across shots, and writes `output/model_import_report.json`. When a storyboard character model is imported, the old prototype character is hidden for the render. This is model **import**, not automatic text-to-3D generation; a model file must be supplied first.
+Supported formats are GLB, glTF, FBX, OBJ, and BLEND. Paths must remain inside the repository, and the referenced file must exist. Blender imports explicitly assigned models, applies the transform, reuses a stable ID across shots, and writes `output/model_import_report.json`. Imported mesh materials are converted to a procedural tactile-clay finish while preserving their base colors; original image textures are intentionally replaced by the clay surface. When a storyboard character model is imported, the old prototype character is hidden for the render. This is model **import**, not automatic text-to-3D generation; a model file must be supplied first.
 
 
 ## Optional free text-to-3D draft generation
