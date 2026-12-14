@@ -17,7 +17,7 @@ npm install
 npm run dev
 ``
 
-## Notes / limitations
+## Android APK build\nThe repository workflow `.github/workflows/pocket-3d-animator-android.yml` builds a debug APK on GitHub Actions. Open Actions → **Pocket 3D Animator Android APK** → latest successful run → Artifacts → `pocket-3d-animator-android-apk`. This is an unsigned/debug build for testing, not a Play Store release.\n\n## Notes / limitations
 - This is an early functional prototype, not a full DCC replacement.
 - Imported GLTF animation clips can be displayed by the renderer only after the clip-selection UI is added; this build focuses on authoring rotation keys for selected bones.
 - The sample character is a procedural preview rig, not a production-quality skinned clay asset.
