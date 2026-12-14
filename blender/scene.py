@@ -1,4 +1,4 @@
-import bpy, math, os, random, bmesh, sys
+import bpy, math, os, random, bmesh, sys, json
 from pathlib import Path
 from mathutils import Vector
 
@@ -209,10 +209,15 @@ def apply_storyboard_timeline(scene, camera):
     if tools_dir not in sys.path:
         sys.path.insert(0, tools_dir)
     from storyboard_engine import load_storyboard, compile_timeline, blender_resolution
+    from asset_manifest import build_asset_manifest
 
     storyboard_path = os.environ.get("STUDIO_STORYBOARD", "storyboard/example.json")
     data = load_storyboard(storyboard_path)
     timeline = compile_timeline(data)
+    manifest = build_asset_manifest(data)
+    os.makedirs("output", exist_ok=True)
+    with open("output/asset_manifest.json", "w", encoding="utf-8") as manifest_file:
+        json.dump(manifest, manifest_file, ensure_ascii=False, indent=2)
     scene.frame_start = timeline["frame_start"]
     scene.frame_end = timeline["frame_end"]
     scene.render.fps = timeline["fps"]
