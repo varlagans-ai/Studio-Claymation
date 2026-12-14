@@ -169,12 +169,9 @@ class ThreeWSGeneratorTests(unittest.TestCase):
         with self.assertRaisesRegex(threews_generator.ThreeWSGenerationError, "maksimal 1000"):
             threews_generator.validate_prompt("x" * 1001)
 
-    def test_generation_accepts_keyless_free_studio(self):
-        with patch.object(threews_generator, "call_tool", return_value={"status": "done", "glbUrl": "https://three.ws/cdn/model.glb"}) as call, \
-             patch.object(threews_generator, "_download_glb", return_value=Path("model.glb")):
-            result = threews_generator.generate_model("clay teapot", "model.glb")
-        self.assertEqual(result, Path("model.glb"))
-        self.assertEqual(call.call_args.args[0], "forge_free")
+    def test_requires_free_account_key(self):
+        with self.assertRaisesRegex(threews_generator.ThreeWSGenerationError, "THREE_WS_API_KEY"):
+            threews_generator.generate_model("clay teapot", "unused.glb", "")
 
     def test_calls_forge_free_then_collects_job(self):
         with patch.object(threews_generator, "call_tool", return_value={"status": "pending", "jobId": "job-1"}) as call, \
