@@ -102,7 +102,7 @@ def build():
         ((x-.22,.15,2.05),.28,2),((x+.22,.15,2.05),.28,2)],hoodie,.04)
     # neck and head as soft sculpted forms
     meta_form("Neck and jaw",[
-        ((x,-.08,2.22),.27,2),((x,-.10,2.43),.34,2),((x,-.12,2.63),.39,2)],skin,.035)
+        ((x,-.08,2.24),.25,2),((x,-.10,2.42),.30,2),((x,-.12,2.58),.34,2)],skin,.035)
     head=meta_form("Organic sculpted head",[
         ((x,-.08,2.93),.59,2),((x,-.08,3.25),.55,2),((x-.30,-.08,2.87),.36,2),
         ((x+.30,-.08,2.87),.36,2),((x,-.10,2.70),.39,2)],skin,.028)
@@ -110,31 +110,31 @@ def build():
     for side in (-1,1):
         uv("Ear",(x+side*.57,-.08,2.95),(.14,.13,.20),skin)
         uv("Inner ear",(x+side*.60,-.205,2.96),(.065,.025,.105),blush,32)
-        uv("Soft cheek",(x+side*.29,-.47,2.78),(.22,.12,.16),skin)
+        uv("Soft cheek",(x+side*.29,-.47,2.78),(.16,.085,.115),skin)
         uv("Cheek blush",(x+side*.29,-.575,2.76),(.09,.012,.04),blush,24)
         ex=x+side*.205
         uv("Eye socket",(ex,-.505,3.04),(.17,.07,.18),skin)
-        uv("Eye white",(ex,-.565,3.04),(.115,.055,.135),eye)
-        uv("Iris",(ex+side*.015,-.612,3.035),(.065,.027,.085),iris)
-        uv("Pupil",(ex+side*.015,-.635,3.035),(.034,.014,.052),dark)
+        uv("Eye white",(ex,-.565,3.04),(.092,.045,.108),eye)
+        uv("Iris",(ex+side*.015,-.612,3.035),(.052,.023,.068),iris)
+        uv("Pupil",(ex+side*.015,-.635,3.035),(.029,.012,.043),dark)
         uv("Eye catchlight",(ex-.025,-.65,3.075),(.021,.009,.024),glint,20)
         brow= tube("Thick sculpted eyebrow",[(ex-.14,-.57,3.27),(ex,-.61,3.31),(ex+.14,-.57,3.28)],.045,hair,8)
     # bridge and rounded nose
     meta_form("Sculpted nose",[
         ((x,-.57,2.91),.11,2),((x,-.63,2.84),.095,2)],skin,.025)
     # open friendly smile and lips
-    uv("Open mouth shadow",(x,-.575,2.66),(.17,.045,.09),dark)
+    uv("Open mouth shadow",(x,-.575,2.66),(.13,.035,.065),dark)
     uv("Lower lip",(x,-.61,2.615),(.12,.025,.035),blush)
     # hair cap and individual thick sculpted locks sweeping over forehead
     meta_form("Hair cap",[
         ((x,.02,3.43),.62,2),((x-.36,.02,3.27),.42,2),((x+.36,.02,3.28),.42,2)],hair,.035)
-    for i in range(17):
+    for i in range(13):
         side=-1 if i%2==0 else 1
         sx=x+side*random.uniform(.12,.48)
         z=3.52+random.uniform(-.10,.16)
         y=-.20+random.uniform(-.04,.08)
         pts=[(sx+.10*side,y+.10,z+.05),(sx,y-.04,z+.08),(sx-.13*side,y-.13,z-.12),(sx-.18*side,y-.16,z-.24)]
-        tube("Thick hand-sculpted curl lock",pts,random.uniform(.075,.105),hair,9)
+        tube("Thick hand-sculpted curl lock",pts,random.uniform(.065,.085),hair,9)
     for i in range(8):
         xx=x-.39+i*.11
         tube("Curly fringe lock",[(xx,-.36,3.39),(xx+.035,-.48,3.30),(xx+.07,-.50,3.17)],.075,hair,8)
@@ -180,13 +180,13 @@ def build():
     world.node_tree.nodes["Background"].inputs["Color"].default_value=(.12,.15,.22,1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value=.38; bpy.context.scene.world=world
     for name,loc,power,size,color,target in [
-        ("Warm key",(-3,-4,5.6),950,4,(1,.70,.48),(0,0,2.3)),
+        ("Warm key",(-3,-4,5.6),650,4,(1,.70,.48),(0,0,2.3)),
         ("Cool window rim",(3,1,4.8),850,3,(.38,.55,1),(0,0,2.6)),
-        ("Soft face fill",(0,-4,3),260,3,(1,.88,.73),(0,0,2.8))]:
+        ("Soft face fill",(0,-4,3),140,3,(1,.88,.73),(0,0,2.8))]:
         bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object
         l.name=name; l.data.energy=power; l.data.shape="DISK"; l.data.size=size; l.data.color=color; aim(l,target)
-    bpy.ops.object.camera_add(location=(0,-8.8,3.0)); cam=bpy.context.object
-    aim(cam,(0,.7,2.55)); cam.data.type="ORTHO"; cam.data.ortho_scale=4.45; bpy.context.scene.camera=cam
+    bpy.ops.object.camera_add(location=(.22,-9.6,3.05)); cam=bpy.context.object
+    aim(cam,(.22,.7,2.55)); cam.data.type="ORTHO"; cam.data.ortho_scale=5.35; bpy.context.scene.camera=cam
     scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=120; scene.render.fps=24
     ids={e.identifier for e in scene.render.bl_rna.properties["engine"].enum_items}
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in ids else "BLENDER_EEVEE"
