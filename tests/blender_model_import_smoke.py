@@ -16,8 +16,14 @@ model_path = output / "model_import_smoke.blend"
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
 source_cube = bpy.context.object
 source_cube.name = "Smoke Test Model"
-bpy.data.libraries.write(str(model_path), {source_cube})
+bpy.ops.object.armature_add(location=(0, 0, 0))
+source_rig = bpy.context.object
+source_rig.name = "Smoke Test Rig"
+source_cube.parent = source_rig
+source_cube.matrix_parent_inverse = source_rig.matrix_world.inverted()
+bpy.data.libraries.write(str(model_path), {source_cube, source_rig})
 bpy.data.objects.remove(source_cube, do_unlink=True)
+bpy.data.objects.remove(source_rig, do_unlink=True)
 
 storyboard = {
     "shots": [{
@@ -54,9 +60,12 @@ anchor = bpy.data.objects.get("Storyboard character smoke_character")
 assert anchor is not None, "Model anchor was not created"
 assert tuple(round(v, 3) for v in anchor.location) == (1.0, 2.0, 3.0)
 assert tuple(round(v, 3) for v in anchor.scale) == (2.0, 2.0, 2.0)
-model_objects = [obj for obj in anchor.children if obj.type == "MESH"]
-assert model_objects, "Imported mesh object was not parented to anchor"
+rig_objects = [obj for obj in anchor.children if obj.type == "ARMATURE"]
+assert rig_objects, "Imported armature root was not parented to anchor"
+model_objects = [obj for obj in bpy.context.scene.objects if obj.name.startswith("Smoke Test Model")]
+assert model_objects, "Imported mesh object is missing"
 model_obj = model_objects[0]
+assert model_obj.parent == rig_objects[0], "Imported mesh-to-armature hierarchy was broken"
 assert model_obj.data.materials, "Imported mesh should receive a clay material"
 clay_material = model_obj.data.materials[0]
 assert clay_material and clay_material.name.startswith("Clay Finish - "), clay_material
