@@ -100,6 +100,7 @@ def animate_rotation(o, keys):
     for f,rot in keys: o.rotation_euler=rot; o.keyframe_insert(data_path="rotation_euler",frame=f)
 
 def man(M):
+    existing_objects = set(bpy.data.objects)
     skin,hood,hair,dark,white,iris,blush,stitch=M; x=-.72
     # compact stylized human proportions: oversized sculpted head, shaped hoodie, short legs
     for side,dx in (("L",-.23),("R",.23)):
@@ -218,6 +219,10 @@ def apply_storyboard_timeline(scene, camera):
     os.makedirs("output", exist_ok=True)
     with open("output/asset_manifest.json", "w", encoding="utf-8") as manifest_file:
         json.dump(manifest, manifest_file, ensure_ascii=False, indent=2)
+    imported_models = import_storyboard_models(data, Path(__file__).resolve().parents[1])
+    with open("output/model_import_report.json", "w", encoding="utf-8") as report_file:
+        json.dump(imported_models, report_file, ensure_ascii=False, indent=2)
+    print(f"Imported {len(imported_models)} storyboard model asset(s)")
     scene.frame_start = timeline["frame_start"]
     scene.frame_end = timeline["frame_end"]
     scene.render.fps = timeline["fps"]
