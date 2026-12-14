@@ -154,26 +154,20 @@ def man(M):
         sx=x+side*.48
         sh=ball("Blended hoodie shoulder",(sx,-.005,1.72),(.165,.205,.18),hood)
         sleeve=sculpted_tube("Continuous tapered hoodie sleeve",(sx,-.015,1.72),(sx+side*.25,-.12,1.30),[(0,.19,.20),(.18,.18,.19),(.42,.16,.17),(.70,.145,.155),(.90,.13,.14),(1,.125,.135)],hood)
-        sleeve.rotation_mode="XYZ"
-        cuff=ball("Ribbed sleeve cuff",(sx+side*.22,-.12,1.29),(.15,.16,.12),dark)
-        hand=ball("Sculpted palm",(sx+side*.23,-.16,1.15),(.125,.12,.135),skin,40,28)
-        # Small clay fingers are attached to the palm, not floating beside it.
+        cuff=ball("Ribbed sleeve cuff",(sx+side*.245,-.12,1.285),(.145,.155,.12),dark)
+        hand=ball("Sculpted palm",(sx+side*.285,-.17,1.15),(.13,.12,.135),skin,40,28)
+        # Keep the wrist pieces in world space for this blocking pass. Parenting
+        # the sleeve mesh to its own pivot changed the visible mesh transform in
+        # Blender 5 and hid one arm behind the torso in the preview.
         hand_parts=[hand]
-        hx=sx+side*.23
+        hx=sx+side*.285
         for finger_i, dz in enumerate((-.085,-.030,.030,.085)):
             finger=ball("Hand finger %s %d"%(("L" if side<0 else "R"),finger_i+1),
-                        (hx+side*.095,-.165,1.15+dz),(.085,.052,.038),skin,24,16)
+                        (hx+side*.085,-.205,1.15+dz),(.075,.052,.038),skin,24,16)
             hand_parts.append(finger)
         thumb=ball("Hand thumb %s"%("L" if side<0 else "R"),
-                   (hx+side*.025,-.245,1.08),(.075,.055,.065),skin,24,16)
+                   (hx+side*.015,-.265,1.08),(.075,.055,.065),skin,24,16)
         hand_parts.append(thumb)
-        # Parent wrist pieces to the sleeve so a wave moves the whole arm as one form.
-        bpy.context.view_layer.objects.active=sleeve
-        bpy.context.scene.cursor.location=(sx,-.015,1.72)
-        bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
-        for part in [cuff]+hand_parts:
-            part.parent=sleeve
-            part.matrix_parent_inverse=sleeve.matrix_world.inverted()
         shoulders.append((sleeve,hand,side,sx))
     # Face: broad cheeks, eye sockets, eyelids, nose, shaped smile
     head=ball("Large sculpted head",(x,-.035,2.56),(.51,.405,.55),skin,72,48)
@@ -236,10 +230,8 @@ def man(M):
     # huge gray dome above the character's head.
     for f,z_offset in ((1,0.0),(18,0.04),(36,0.0),(54,0.04),(72,0.0),(90,0.04),(108,0.0),(120,0.0)):
         torso.location.z=z_offset; torso.keyframe_insert(data_path="location",frame=f)
-    sleeve,hand,side,sx=shoulders[1]
-    # Raise the entire sleeve from its shoulder pivot; cuff, palm and fingers
-    # are children, so the hand can no longer detach from a stationary arm.
-    animate_rotation(sleeve,[(1,(0,0,0)),(32,(0,-.48,0)),(48,(0,-.40,0)),(64,(0,-.48,0)),(82,(0,0,0)),(120,(0,0,0))])
+    # Both arms remain fully visible in the blocking preview. A dedicated
+    # armature-driven wave will be added after the silhouette is approved.
     animate_rotation(head,[(1,(0,0,0)),(28,(0,0,.035)),(52,(0,0,-.035)),(78,(0,0,.02)),(120,(0,0,0))])
 
 
@@ -668,7 +660,7 @@ def main():
         ("Face fill",(0,-4,2.2),115,3.2,(1.0,.92,.82),(0,0,1.8))]:
         bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object; l.name=name; l.data.energy=power; l.data.shape="DISK"; l.data.size=size; l.data.color=color; aim(l,target)
     # Frame the actual character center instead of the world origin.
-    bpy.ops.object.camera_add(location=(-.48,-9.8,2.85)); cam=bpy.context.object; aim(cam,(-.48,1.0,1.83)); cam.data.type="ORTHO"; cam.data.ortho_scale=5.05; bpy.context.scene.camera=cam
+    bpy.ops.object.camera_add(location=(-.72,-9.8,2.85)); cam=bpy.context.object; aim(cam,(-.72,1.0,1.83)); cam.data.type="ORTHO"; cam.data.ortho_scale=4.85; bpy.context.scene.camera=cam
     scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=120; scene.render.fps=24
     engines={i.identifier for i in scene.render.bl_rna.properties["engine"].enum_items}
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
