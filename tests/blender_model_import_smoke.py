@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
-from blender.scene import import_storyboard_models
+from blender.scene import import_storyboard_models, apply_storyboard_animation_clips
 
 output = ROOT / "output"
 output.mkdir(exist_ok=True)
@@ -21,9 +21,19 @@ source_rig = bpy.context.object
 source_rig.name = "Smoke Test Rig"
 source_cube.parent = source_rig
 source_cube.matrix_parent_inverse = source_rig.matrix_world.inverted()
-bpy.data.libraries.write(str(model_path), {source_cube, source_rig})
+source_rig.animation_data_create()
+source_action = bpy.data.actions.new("Walk")
+source_rig.animation_data.action = source_action
+source_bone = source_rig.pose.bones[0]
+source_bone.rotation_mode = "XYZ"
+source_bone.rotation_euler = (0, 0, 0)
+source_bone.keyframe_insert(data_path="rotation_euler", frame=1)
+source_bone.rotation_euler = (0, 0, .35)
+source_bone.keyframe_insert(data_path="rotation_euler", frame=24)
+bpy.data.libraries.write(str(model_path), {source_cube, source_rig, source_action})
 bpy.data.objects.remove(source_cube, do_unlink=True)
 bpy.data.objects.remove(source_rig, do_unlink=True)
+bpy.data.actions.remove(source_action)
 
 storyboard = {
     "shots": [{
@@ -66,6 +76,11 @@ model_objects = [obj for obj in bpy.context.scene.objects if obj.name.startswith
 assert model_objects, "Imported mesh object is missing"
 model_obj = model_objects[0]
 assert model_obj.parent == rig_objects[0], "Imported mesh-to-armature hierarchy was broken"
+assert "Walk" in report[0]["animation_clips"], report
+applied = apply_storyboard_animation_clips(storyboard, timeline, report)
+assert len(applied) == 1 and applied[0]["clip"] == "Walk", applied
+assert len(rig_objects[0].animation_data.nla_tracks) == 1, "Animation clip was not placed on an NLA track"
+assert round(rig_objects[0].animation_data.nla_tracks[0].strips[0].frame_start) == 25, "Animation clip did not start at its shot frame"
 assert model_obj.data.materials, "Imported mesh should receive a clay material"
 clay_material = model_obj.data.materials[0]
 assert clay_material and clay_material.name.startswith("Clay Finish - "), clay_material
