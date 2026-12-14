@@ -24,23 +24,23 @@ const makeLimb=(parent,name,a,b,r,mat=clay)=>{const start=new THREE.Vector3(...a
 function buildSample(){
   if(character) scene.remove(character); if(boneHelper) scene.remove(boneHelper); character=new THREE.Group(); character.name='Pocket Clay Character'; bones=[];
   const root=new THREE.Group();root.name='Root';character.add(root);
-  const hips=new THREE.Group();hips.name='Hips';hips.position.y=1.05;root.add(hips);bones.push(hips);
+  const hips=new THREE.Bone();hips.name='Hips';hips.position.y=1.05;root.add(hips);bones.push(hips);
   makeBall(hips,'Pelvis',[0,0,0],[.34,.25,.22],darkClay);
-  const spine=new THREE.Group();spine.name='Spine';spine.position.y=.18;hips.add(spine);bones.push(spine);
+  const spine=new THREE.Bone();spine.name='Spine';spine.position.y=.18;hips.add(spine);bones.push(spine);
   makeBall(spine,'Torso',[0,.3,0],[.43,.52,.27],darkClay);
-  const chest=new THREE.Group();chest.name='Chest';chest.position.y=.48;spine.add(chest);bones.push(chest);
+  const chest=new THREE.Bone();chest.name='Chest';chest.position.y=.48;spine.add(chest);bones.push(chest);
   makeBall(chest,'Neck',[0,.48,0],[.13,.2,.13],clay);
-  const head=new THREE.Group();head.name='Head';head.position.y=.7;chest.add(head);bones.push(head);
+  const head=new THREE.Bone();head.name='Head';head.position.y=.7;chest.add(head);bones.push(head);
   makeBall(head,'HeadMesh',[0,.05,0],[.38,.43,.34],clay);
   makeBall(head,'HairCap',[0,.34,-.02],[.39,.22,.35],darkClay);
   makeBall(head,'LeftEye',[-.14,.12,.3],[.055,.07,.035],cream);makeBall(head,'RightEye',[.14,.12,.3],[.055,.07,.035],cream);
   makeBall(head,'LeftPupil',[-.14,.12,.332],[.025,.035,.014],darkClay);makeBall(head,'RightPupil',[.14,.12,.332],[.025,.035,.014],darkClay);
   makeBall(head,'Nose',[0,.01,.34],[.07,.08,.07],clay);
-  const armL=new THREE.Group();armL.name='LeftArm';armL.position.set(-.43,.35,0);chest.add(armL);bones.push(armL);makeLimb(armL,'UpperArm_L',[0,0,0],[-.02,-.48,0],.13,darkClay);
-  const foreL=new THREE.Group();foreL.name='LeftForearm';foreL.position.set(-.02,-.48,0);armL.add(foreL);bones.push(foreL);makeLimb(foreL,'Forearm_L',[0,0,0],[0,-.42,.01],.105,darkClay);makeBall(foreL,'Hand_L',[0,-.48,.02],[.12,.14,.1],clay);
-  const armR=new THREE.Group();armR.name='RightArm';armR.position.set(.43,.35,0);chest.add(armR);bones.push(armR);makeLimb(armR,'UpperArm_R',[0,0,0],[.02,-.48,0],.13,darkClay);
-  const foreR=new THREE.Group();foreR.name='RightForearm';foreR.position.set(.02,-.48,0);armR.add(foreR);bones.push(foreR);makeLimb(foreR,'Forearm_R',[0,0,0],[0,-.42,.01],.105,darkClay);makeBall(foreR,'Hand_R',[0,-.48,.02],[.12,.14,.1],clay);
-  for(const [side,x] of [['Left',-.19],['Right',.19]]){const leg=new THREE.Group();leg.name=side+'Leg';leg.position.set(x,-.12,0);hips.add(leg);bones.push(leg);makeLimb(leg,side+'Thigh',[0,0,0],[0,-.55,0],.16,darkClay);const shin=new THREE.Group();shin.name=side+'Shin';shin.position.y=-.55;leg.add(shin);bones.push(shin);makeLimb(shin,side+'LowerLeg',[0,0,0],[0,-.5,.02],.12,darkClay);makeBall(shin,side+'Boot',[0,-.55,.09],[.16,.12,.25],cream);}
+  const armL=new THREE.Bone();armL.name='LeftArm';armL.position.set(-.43,.35,0);chest.add(armL);bones.push(armL);makeLimb(armL,'UpperArm_L',[0,0,0],[-.02,-.48,0],.13,darkClay);
+  const foreL=new THREE.Bone();foreL.name='LeftForearm';foreL.position.set(-.02,-.48,0);armL.add(foreL);bones.push(foreL);makeLimb(foreL,'Forearm_L',[0,0,0],[0,-.42,.01],.105,darkClay);makeBall(foreL,'Hand_L',[0,-.48,.02],[.12,.14,.1],clay);
+  const armR=new THREE.Bone();armR.name='RightArm';armR.position.set(.43,.35,0);chest.add(armR);bones.push(armR);makeLimb(armR,'UpperArm_R',[0,0,0],[.02,-.48,0],.13,darkClay);
+  const foreR=new THREE.Bone();foreR.name='RightForearm';foreR.position.set(.02,-.48,0);armR.add(foreR);bones.push(foreR);makeLimb(foreR,'Forearm_R',[0,0,0],[0,-.42,.01],.105,darkClay);makeBall(foreR,'Hand_R',[0,-.48,.02],[.12,.14,.1],clay);
+  for(const [side,x] of [['Left',-.19],['Right',.19]]){const leg=new THREE.Bone();leg.name=side+'Leg';leg.position.set(x,-.12,0);hips.add(leg);bones.push(leg);makeLimb(leg,side+'Thigh',[0,0,0],[0,-.55,0],.16,darkClay);const shin=new THREE.Bone();shin.name=side+'Shin';shin.position.y=-.55;leg.add(shin);bones.push(shin);makeLimb(shin,side+'LowerLeg',[0,0,0],[0,-.5,.02],.12,darkClay);makeBall(shin,side+'Boot',[0,-.55,.09],[.16,.12,.25],cream);}
   scene.add(character); character.position.y=0; boneHelper=new THREE.SkeletonHelper(character); boneHelper.visible=showBones; scene.add(boneHelper); controls.target.set(0,1.25,0); selectedBone=head; updateRigList(); selectBone(head); $('sceneInfo').textContent='Sample clay character · '+bones.length+' rig controls'; $('status').textContent='Sample character loaded';
 }
 function updateRigList(){const list=$('boneList');list.innerHTML='';bones.forEach(b=>{const btn=document.createElement('button');btn.className='bone-item';btn.innerHTML='<span class="bone-icon">✣</span>'+b.name;btn.onclick=()=>selectBone(b);btn.dataset.bone=b.name;list.append(btn);});}
