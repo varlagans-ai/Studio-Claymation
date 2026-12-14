@@ -30,7 +30,7 @@ def validate_prompt(prompt: str) -> str:
 def _download_glb(url: str, output_path: str | Path) -> Path:
     parsed = urlparse(url)
     if parsed.scheme != "https" or not parsed.hostname or not (
-        parsed.hostname == "three.ws" or parsed.hostname.endswith(".three.ws")
+        parsed.hostname == "three.ws" or parsed.hostname.endswith(".three.ws") or parsed.hostname.endswith(".r2.dev")
     ):
         raise ThreeWSGenerationError("URL GLB harus HTTPS dari domain three.ws.")
     request = Request(url, headers={"User-Agent": "Studio-Claymation/1.0"})
