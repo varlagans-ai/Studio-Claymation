@@ -306,10 +306,10 @@ def main():
         bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object; l.name=name; l.data.energy=power; l.data.shape="DISK"; l.data.size=size; l.data.color=color; aim(l,target)
     bpy.ops.object.camera_add(location=(0.0,-9.8,2.85)); cam=bpy.context.object; aim(cam,(0,1.0,1.83)); cam.data.type="ORTHO"; cam.data.ortho_scale=5.35; bpy.context.scene.camera=cam
     scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=120; scene.render.fps=24
-    apply_storyboard_timeline(scene, cam)
     engines={i.identifier for i in scene.render.bl_rna.properties["engine"].enum_items}
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
     scene.render.resolution_x=540; scene.render.resolution_y=960; scene.render.resolution_percentage=100
+    apply_storyboard_timeline(scene, cam)
     if hasattr(scene,"eevee") and hasattr(scene.eevee,"taa_render_samples"): scene.eevee.taa_render_samples=16
     scene.render.image_settings.file_format="PNG"; scene.render.image_settings.color_mode="RGB"; scene.render.filepath=os.path.abspath("output/frame_")
     scene.render.film_transparent=False; scene.view_settings.view_transform="Standard"; scene.view_settings.look="Medium High Contrast"
@@ -320,7 +320,9 @@ if __name__=="__main__":
     os.makedirs("output",exist_ok=True); main()
     if os.environ.get("STUDIO_PREVIEW","0")=="1":
         scene=bpy.context.scene
-        scene.render.resolution_x=360; scene.render.resolution_y=640
+        aspect = scene.render.resolution_x / scene.render.resolution_y
+        scene.render.resolution_y = 640
+        scene.render.resolution_x = round(640 * aspect)
         scene.render.filepath=os.path.abspath("output/preview.png")
         scene.frame_set(32)
         bpy.ops.render.render(write_still=True)
