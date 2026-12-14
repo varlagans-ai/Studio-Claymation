@@ -161,45 +161,8 @@ def man(M):
         shoulders.append((sleeve,hand,side,sx))
     # Face: broad cheeks, eye sockets, eyelids, nose, shaped smile
     head=ball("Large sculpted head",(x,-.035,2.56),(.51,.405,.55),skin,72,48)
-    # Build an explicit upper-scalp shell. Avoid boolean/deletion on a UV sphere:
-    # the old face-removal left a large smooth dome visible above the curls.
-    cap_verts=[]; cap_faces=[]
-    cap_rings=24; cap_sides=96
-    for ri in range(cap_rings+1):
-        theta=(math.pi*.54)*ri/cap_rings
-        for si in range(cap_sides):
-            phi=math.tau*si/cap_sides
-            cap_verts.append((x+math.sin(theta)*.522*math.cos(phi),
-                              -.035+math.sin(theta)*.417*math.sin(phi),
-                              2.56+math.cos(theta)*.562))
-    for ri in range(cap_rings):
-        for si in range(cap_sides):
-            a=ri*cap_sides+si
-            b=ri*cap_sides+(si+1)%cap_sides
-            # Winding must face outward. The previous order pointed inward,
-            # making the solidified scalp shell shade incorrectly and exposing
-            # the gray skin dome beneath it in the render.
-            cap_faces.append((a,a+cap_sides,b+cap_sides,b))
-    cap_mesh=bpy.data.meshes.new("Upper scalp shell mesh")
-    cap_mesh.from_pydata(cap_verts,[],cap_faces)
-    cap_mesh.update()
-    # Keep the shell as a single open surface: Solidify was producing a
-    # broad gray-looking inner/rim surface over the crown in Eevee.
-    bm = bmesh.new()
-    bm.from_mesh(cap_mesh)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(cap_mesh)
-    bm.free()
-    cap_mesh.update()
-    cap_mesh.materials.clear()
-    cap_mesh.materials.append(hair)
-    for poly in cap_mesh.polygons:
-        poly.material_index=0
-        poly.use_smooth=True
-    hair_cap=bpy.data.objects.new("Dark clay upper scalp shell",cap_mesh)
-    bpy.context.collection.objects.link(hair_cap)
-    hair_cap.data.materials[0] = hair
-    hair_cap.active_material = hair
+    # No separate scalp cap: the cap previously rendered as a gray dome
+    # behind the dark curls. The dense individual curls below form the hairstyle.
     for side in (-1,1):
         ball("Ear",(x+side*.49,-.035,2.55),(.105,.12,.15),skin)
         ball("Ear inset",(x+side*.515,-.145,2.55),(.045,.022,.075),blush)
