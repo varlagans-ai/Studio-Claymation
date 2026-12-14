@@ -59,15 +59,9 @@ for item in gltf.get("buffers", []) + gltf.get("images", []):
         corrected_path = human_folder + "/" + str(pathlib.PurePosixPath(urllib.parse.unquote(uri)).with_name(corrected))
         save(raw_url(human_owner, human_repo, human_branch, corrected_path), ROOT / "human" / filename)
 
-save("https://raw.githubusercontent.com/Vuena/free-low-poly-animals-cc0/main/GLB/animal_cat.glb",
-     ROOT / "cat" / "animal_cat.glb")
-save("https://raw.githubusercontent.com/Vuena/free-low-poly-animals-cc0/main/LICENSE",
-     ROOT / "cat" / "LICENSE")
-
 (ROOT / "ASSET_SOURCES.md").write_text(
     "# Asset sources and licenses\n\n"
     "- Human base: Quaternius Universal Base Characters, CC0 1.0. Original pack: https://quaternius.com/packs/universalbasecharacters ; glTF mirror: https://github.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender\n"
-    "- Cat: Vuena free-low-poly-animals-cc0, CC0 1.0. Source: https://github.com/Vuena/free-low-poly-animals-cc0\n\n"
     "These are starter assets, not the final clay character designs. Check source licenses again before distributing a release.\n",
     encoding="utf-8",
 )

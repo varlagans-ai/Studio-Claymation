@@ -3,9 +3,8 @@ import bpy, os
 from mathutils import Vector
 ROOT = os.path.abspath("assets/library")
 human_file = os.path.join(ROOT, "human", "Superhero_Male_FullBody.gltf")
-cat_file = os.path.join(ROOT, "cat", "animal_cat.glb")
-if not os.path.isfile(human_file) or not os.path.isfile(cat_file):
-    raise RuntimeError("Starter assets missing; run tools/fetch_story_assets.py first")
+if not os.path.isfile(human_file):
+    raise RuntimeError("Starter human asset missing; run tools/fetch_story_assets.py first")
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=human_file)
@@ -15,18 +14,12 @@ human_rigs = [o for o in human_objects if o.type == "ARMATURE"]
 if not human_meshes or not human_rigs:
     raise RuntimeError("Human starter did not import with both mesh and armature")
 for obj in human_objects: obj.location.x -= 1.15
-bpy.ops.import_scene.gltf(filepath=cat_file)
-cat_objects = [o for o in bpy.context.scene.objects if o not in human_objects]
-cat_meshes = [o for o in cat_objects if o.type == "MESH"]
-cat_rigs = [o for o in cat_objects if o.type == "ARMATURE"]
-if not cat_meshes or not cat_rigs:
-    raise RuntimeError("Cat starter did not import with both mesh and armature")
 actions = list(bpy.data.actions)
 if not actions: raise RuntimeError("No animation actions imported from starter GLBs")
-print("ASSET_CHECK human_meshes=%d human_rigs=%d cat_meshes=%d cat_rigs=%d actions=%d" %
-      (len(human_meshes), len(human_rigs), len(cat_meshes), len(cat_rigs), len(actions)))
-# Preserve the downloaded PBR materials and painted cat markings.
-for obj in human_meshes + cat_meshes:
+print("ASSET_CHECK human_meshes=%d human_rigs=%d actions=%d" %
+      (len(human_meshes), len(human_rigs), len(actions)))
+# Preserve the downloaded starter model materials.
+for obj in human_meshes:
     for material in obj.data.materials:
         if material and material.use_nodes:
             shader = material.node_tree.nodes.get("Principled BSDF")
@@ -41,9 +34,9 @@ floor_mat.diffuse_color = (0.12, 0.095, 0.08, 1)
 floor.data.materials.append(floor_mat)
 def point(obj, target):
     obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
-bpy.ops.object.camera_add(location=(4.2, -9.5, 3.4))
+bpy.ops.object.camera_add(location=(3.05, -9.5, 3.4))
 camera = bpy.context.object
-point(camera, (0, 0, 1.05))
+point(camera, (-1.15, 0, 1.05))
 camera.data.type = "ORTHO"
 camera.data.ortho_scale = 5.7
 bpy.context.scene.camera = camera
