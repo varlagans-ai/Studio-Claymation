@@ -1,3 +1,5 @@
+import tempfile
+from pathlib import Path
 import unittest
 from tools.storyboard_engine import StoryboardError, compile_timeline, validate_storyboard, blender_resolution
 
