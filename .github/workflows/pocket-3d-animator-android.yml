@@ -6,11 +6,15 @@ on:
       - 'android-3d-studio/**'
       - '.github/workflows/pocket-3d-animator-android.yml'
   workflow_dispatch:
+concurrency:
+  group: pocket-3d-animator-apk-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: android-3d-studio
