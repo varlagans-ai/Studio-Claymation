@@ -180,8 +180,8 @@ def man(M):
         prototype_collection.objects.link(obj)
 
 
-def import_storyboard_models(storyboard, project_root):
-    """Import assigned character/prop models and apply storyboard transforms."""
+def import_storyboard_models(storyboard, project_root, timeline=None):
+    """Import assigned character/prop models, transforms, and shot visibility."""
     from model_asset_pipeline import resolve_storyboard_models
 
     records = resolve_storyboard_models(storyboard, project_root)
@@ -227,6 +227,26 @@ def import_storyboard_models(storyboard, project_root):
             for old_collection in list(obj.users_collection):
                 old_collection.objects.unlink(obj)
             imported_collection.objects.link(obj)
+
+        if timeline:
+            shot_frames = timeline.get("shots", [])
+            boundaries = {timeline.get("frame_start", 1)}
+            for shot_info in shot_frames:
+                boundaries.add(shot_info["start_frame"])
+                boundaries.add(shot_info["end_frame"] + 1)
+            for obj in [anchor] + imported:
+                for frame in sorted(boundaries):
+                    active_shot = next(
+                        (item for item in shot_frames
+                         if item["start_frame"] <= frame <= item["end_frame"]),
+                        None,
+                    )
+                    visible = bool(
+                        active_shot
+                        and active_shot["shot_index"] in record["used_in_shots"]
+                    )
+                    obj.hide_render = not visible
+                    obj.keyframe_insert(data_path="hide_render", frame=frame)
 
         imported_report.append({
             "type": record["type"], "id": record["id"],
@@ -289,7 +309,7 @@ def apply_storyboard_timeline(scene, camera):
     os.makedirs("output", exist_ok=True)
     with open("output/asset_manifest.json", "w", encoding="utf-8") as manifest_file:
         json.dump(manifest, manifest_file, ensure_ascii=False, indent=2)
-    imported_models = import_storyboard_models(data, Path(__file__).resolve().parents[1])
+    imported_models = import_storyboard_models(data, Path(__file__).resolve().parents[1], timeline)
     with open("output/model_import_report.json", "w", encoding="utf-8") as report_file:
         json.dump(imported_models, report_file, ensure_ascii=False, indent=2)
     print(f"Imported {len(imported_models)} storyboard model asset(s)")
