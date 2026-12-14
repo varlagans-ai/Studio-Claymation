@@ -1,0 +1,36 @@
+name: Storyboard Asset Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  import-and-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integrate/blender-ai-character-pipeline
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender libegl1 libgl1
+      - name: Download CC0 starter characters
+        run: python3 tools/fetch_story_assets.py
+      - name: Import, validate rigs and render one preview
+        run: |
+          mkdir -p output
+          blender --background --factory-startup --python blender/asset_smoke_preview.py
+          test -s output/asset-smoke-preview.png
+      - name: Upload preview and asset license notes
+        uses: actions/upload-artifact@v4
+        with:
+          name: storyboard-asset-smoke-test
+          path: |
+            output/asset-smoke-preview.png
+            assets/library/ASSET_SOURCES.md
+          if-no-files-found: error
+          retention-days: 14
