@@ -4,19 +4,35 @@
   "fps": 24,
   "style": "cinematic_claymation",
   "characters": [
-    {"id": "hero", "asset": "human_male", "description": "young man, black hoodie, thick dark curly hair"},
-    {"id": "cat", "asset": "orange_tabby", "description": "chubby orange striped cat"}
+    {
+      "id": "hero",
+      "asset": "human_male",
+      "description": "young man, black hoodie, thick dark curly hair"
+    }
   ],
-  "shots": [{
-    "id": "shot_01",
-    "duration_seconds": 4,
-    "location": "cozy_miniature_living_room",
-    "camera": {"shot": "medium_wide", "movement": "slow_dolly_in"},
-    "action": [
-      {"character": "hero", "animation": "idle", "note": "looks down at the cat"},
-      {"character": "cat", "animation": "sit", "note": "looks up and blinks"}
-    ],
-    "dialogue": [],
-    "sound": {"ambience": "warm_room_tone", "effects": ["soft_paw_steps"]}
-  }]
+  "shots": [
+    {
+      "id": "shot_01",
+      "duration_seconds": 4,
+      "location": "cozy_miniature_living_room",
+      "camera": {
+        "shot": "medium_wide",
+        "movement": "slow_dolly_in"
+      },
+      "action": [
+        {
+          "character": "hero",
+          "animation": "idle",
+          "note": "looks down at the cat"
+        }
+      ],
+      "dialogue": [],
+      "sound": {
+        "ambience": "warm_room_tone",
+        "effects": [
+          "soft_paw_steps"
+        ]
+      }
+    }
+  ]
 }
