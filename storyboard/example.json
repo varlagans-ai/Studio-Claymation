@@ -1,0 +1,30 @@
+{
+  "title": "Contoh storyboard serbaguna",
+  "fps": 24,
+  "aspect_ratio": "9:16",
+  "shots": [
+    {
+      "name": "Establishing shot",
+      "duration_seconds": 3,
+      "location": "Jalan kecil di depan toko pada pagi hari",
+      "characters": [
+        {"id": "courier_01", "description": "Kurir dewasa memakai jaket oranye dan helm"}
+      ],
+      "props": [{"id": "motorcycle_01", "description": "Sepeda motor bebek dengan tas pengiriman"}],
+      "actions": [{"character_id": "courier_01", "description": "Mengendarai motor perlahan lalu berhenti"}],
+      "camera": {"shot": "wide", "movement": "slow_push_in"}
+    },
+    {
+      "name": "Dialogue close-up",
+      "duration_seconds": 4,
+      "location": "Depan pintu toko",
+      "characters": [
+        {"id": "courier_01", "description": "Kurir dewasa memakai jaket oranye dan helm"},
+        {"id": "customer_01", "description": "Pelanggan dewasa memakai kemeja biru"}
+      ],
+      "props": [{"id": "parcel_01", "description": "Paket kardus kecil"}],
+      "actions": [{"character_id": "customer_01", "description": "Menerima paket dan tersenyum"}],
+      "camera": {"shot": "medium_two_shot", "movement": "static"}
+    }
+  ]
+}
