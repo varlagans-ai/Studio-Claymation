@@ -604,6 +604,32 @@ def main():
     stone=clay("Stone pavers",(.36,.30,.24),.98,.01)
     environment((wall,trim,wood,glass,pot,leaf,ground,stone))
     man((skin,hoodie,hair,dark,white,iris,blush,stitch))
+    # Export geometry/material diagnostics around the head so unexplained
+    # visible shapes can be traced to their actual Blender objects.
+    bpy.context.view_layer.update()
+    head_diag = []
+    for obj in bpy.context.scene.objects:
+        if obj.type != "MESH":
+            continue
+        corners = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+        lo = [min(v[i] for v in corners) for i in range(3)]
+        hi = [max(v[i] for v in corners) for i in range(3)]
+        if hi[0] < -1.65 or lo[0] > .25 or hi[1] < -.72 or lo[1] > .55 or hi[2] < 2.35 or lo[2] > 3.45:
+            continue
+        head_diag.append({
+            "name": obj.name, "dimensions": [round(v, 4) for v in obj.dimensions],
+            "bounds_min": [round(v, 4) for v in lo],
+            "bounds_max": [round(v, 4) for v in hi],
+            "materials": [m.name if m else None for m in obj.data.materials],
+            "material_colors": [
+                [round(float(c), 4) for c in m.diffuse_color]
+                for m in obj.data.materials if m
+            ],
+        })
+    os.makedirs("output", exist_ok=True)
+    with open("output/head_diagnostics.json", "w", encoding="utf-8") as diag_file:
+        json.dump(head_diag, diag_file, indent=2)
+    print("HEAD_DIAGNOSTICS " + json.dumps(head_diag))
     # Keep render logs concise; detailed head diagnostics belong in debug runs only.
     world=bpy.data.worlds.new("Warm cinematic world"); bpy.context.scene.world=world; world.use_nodes=True
     world.node_tree.nodes["Background"].inputs["Color"].default_value=(.20,.15,.11,1)
