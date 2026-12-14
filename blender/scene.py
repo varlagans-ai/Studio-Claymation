@@ -228,6 +228,67 @@ def man(M):
         prototype_collection.objects.link(obj)
 
 
+
+def auto_rig_imported_character(imported, asset_id):
+    """Build a local FK armature for an unrigged character mesh.
+
+    This uses the vendored generic Blender character pipeline. It avoids a
+    second external auto-rig service call and keeps the rig attached to the
+    imported mesh hierarchy.
+    """
+    if any(obj.type == "ARMATURE" for obj in imported):
+        return imported, {"method": "existing_armature", "rigged": True}
+
+    meshes = [obj for obj in imported if obj.type == "MESH"]
+    if not meshes:
+        raise RuntimeError(f"Character {asset_id!r} has no mesh objects to rig")
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in meshes:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    mesh = meshes[0]
+    mesh.name = f"{asset_id}_ClayCharacterMesh"
+
+    vendor_scripts = Path(__file__).resolve().parents[1] / "vendor" / "blender-ai-character-skill" / "scripts"
+    if str(vendor_scripts) not in sys.path:
+        sys.path.insert(0, str(vendor_scripts))
+    import measure, archetypes, fit_rig, rig_build, weights
+
+    measurements = measure.measure(mesh)
+    archetype, reason = measure.guess_archetype(measurements)
+    if archetype not in {"humanoid", "biped_small", "quadruped"}:
+        raise RuntimeError(f"Unsupported auto-rig archetype for {asset_id}: {archetype}")
+    spec = archetypes.build_spec(measurements, archetype, keep_tail=None)
+    spec["height"] = measurements["height"]
+    spec = fit_rig.fit_spec(spec, mesh, iters=8)
+    rig = rig_build.build_armature(spec, name=f"Rig_{asset_id}")
+    stats = weights.auto_weights(mesh, rig, spec, method="envelope", smooth_iters=2, verbose=True)
+    if stats.get("unweighted", 0) > 0 or stats.get("validate"):
+        raise RuntimeError(
+            f"Auto-rig validation failed for {asset_id}: "
+            f"unweighted={stats.get('unweighted')} validate={stats.get('validate')}"
+        )
+
+    surviving = [obj for obj in imported if obj.name in bpy.data.objects and obj != mesh]
+    surviving.extend([mesh, rig])
+    result = {
+        "method": "local_envelope_auto_rig",
+        "rigged": True,
+        "archetype": archetype,
+        "reason": reason,
+        "height": round(float(measurements["height"]), 4),
+        "bone_count": len(spec["bones"]),
+        "weight_method": stats.get("method"),
+        "unweighted_vertices": stats.get("unweighted"),
+        "dead_bones": stats.get("dead_bones", []),
+    }
+    print("LOCAL_AUTO_RIG_OK", asset_id, result)
+    return surviving, result
+
+
 def import_storyboard_models(storyboard, project_root, timeline=None):
     """Import assigned character/prop models, transforms, and shot visibility."""
     from model_asset_pipeline import resolve_storyboard_models
@@ -260,6 +321,9 @@ def import_storyboard_models(storyboard, project_root, timeline=None):
 
         clay_material_count = apply_clay_finish(imported)
         print(f"Applied tactile clay finish to {clay_material_count} material slot(s) for {record['id']}")
+        rigging_report = {"method": "not_applicable", "rigged": False}
+        if record["type"] == "character":
+            imported, rigging_report = auto_rig_imported_character(imported, record["id"])
 
         transform = record["transform"]
         anchor = bpy.data.objects.new(f"Storyboard {record['type']} {record['id']}", None)
@@ -308,6 +372,7 @@ def import_storyboard_models(storyboard, project_root, timeline=None):
             "model_path": record["model_path"],
             "object_count": len(imported),
             "armature_count": sum(1 for obj in imported if obj.type == "ARMATURE"),
+            "rigging": rigging_report,
             "used_in_shots": record["used_in_shots"],
         })
 
