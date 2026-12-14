@@ -181,7 +181,7 @@ def man(M):
     # Use a dark, slightly inset clay underlayer and let the sculpted curls define
     # the visible silhouette instead.
     underlayer = clay("Deep espresso hair underlayer",(.012,.007,.006),.98,.0,noise_scale=88,bump_strength=.22)
-    ball("Dark molded hair underlayer",(x,.015,2.91),(.475,.365,.255),underlayer,64,40)
+    ball("Dark molded hair underlayer",(x,.02,2.82),(.42,.32,.18),underlayer,64,40)
     # Hand-formed curls sit outside this shell, so the hairstyle reads as one
     # continuous mass even between the individual sculpted locks.
     curl_count=760
