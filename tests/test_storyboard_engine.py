@@ -165,58 +165,23 @@ class ThreeWSGeneratorTests(unittest.TestCase):
         with self.assertRaisesRegex(threews_generator.ThreeWSGenerationError, "tidak boleh kosong"):
             threews_generator.validate_prompt("  ")
 
-    def test_rejects_prompt_over_api_limit(self):
+    def test_rejects_prompt_over_limit(self):
         with self.assertRaisesRegex(threews_generator.ThreeWSGenerationError, "maksimal 1000"):
             threews_generator.validate_prompt("x" * 1001)
 
-    def test_requires_free_account_api_key(self):
+    def test_requires_free_account_key(self):
         with self.assertRaisesRegex(threews_generator.ThreeWSGenerationError, "THREE_WS_API_KEY"):
             threews_generator.generate_model("clay teapot", "unused.glb", "")
 
-    def test_downloads_only_valid_glb_signature(self):
-        class FakeResponse:
-            def __init__(self, payload):
-                self.payload = payload
-            def __enter__(self):
-                return self
-            def __exit__(self, *args):
-                return False
-            def read(self):
-                return self.payload
-
-        def fake_urlopen(request, timeout=0):
-            if request.full_url.endswith("/api/3d/generate"):
-                return FakeResponse(b'{"status":"done","glbUrl":"https://three.ws/model.glb"}')
-            return FakeResponse(b"glTF" + b"mock-binary-data")
-
-        with tempfile.TemporaryDirectory() as root:
-            output = Path(root) / "generated" / "prop.glb"
-            with patch.object(threews_generator, "urlopen", side_effect=fake_urlopen):
-                result = threews_generator.generate_model("a hand-shaped clay teapot", output, "test-key")
-            self.assertEqual(result, output)
-            self.assertTrue(output.read_bytes().startswith(b"glTF"))
-
-    def test_rejects_non_glb_download(self):
-        class FakeResponse:
-            def __init__(self, payload):
-                self.payload = payload
-            def __enter__(self):
-                return self
-            def __exit__(self, *args):
-                return False
-            def read(self):
-                return self.payload
-
-        def fake_urlopen(request, timeout=0):
-            if request.full_url.endswith("/api/3d/generate"):
-                return FakeResponse(b'{"status":"done","glbUrl":"https://three.ws/model.glb"}')
-            return FakeResponse(b"not-a-glb")
-
-        with tempfile.TemporaryDirectory() as root:
-            with patch.object(threews_generator, "urlopen", side_effect=fake_urlopen):
-                with self.assertRaisesRegex(threews_generator.ThreeWSGenerationError, "bukan GLB"):
-                    threews_generator.generate_model("a clay prop", Path(root) / "bad.glb", "test-key")
-
+    def test_calls_forge_free_then_collects_job(self):
+        with patch.object(threews_generator, "call_tool", return_value={"status": "pending", "jobId": "job-1"}) as call, \
+             patch.object(threews_generator, "collect_job", return_value={"glbUrl": "https://three.ws/cdn/model.glb"}) as collect, \
+             patch.object(threews_generator, "_download_glb", return_value=Path("model.glb")) as download:
+            result = threews_generator.generate_model("a clay teapot", "model.glb", "test-key")
+        self.assertEqual(result, Path("model.glb"))
+        self.assertEqual(call.call_args.args[0], "forge_free")
+        collect.assert_called_once()
+        download.assert_called_once_with("https://three.ws/cdn/model.glb", "model.glb")
 
 
 if __name__ == "__main__":
