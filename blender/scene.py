@@ -194,6 +194,8 @@ def man(M):
     head=sculpted_loft("Single tapered sculpted face",(x,-.045,2.55),[
         (-.47,.22,.25,0),(-.39,.32,.30,0),(-.22,.405,.345,0),(.02,.445,.37,0),
         (.25,.43,.36,0),(.43,.36,.31,0),(.53,.24,.22,0)],skin,72)
+    bpy.context.view_layer.objects.active=head
+    bpy.ops.object.origin_set(type="ORIGIN_GEOMETRY", center="MEDIAN")
     for side in (-1,1):
         ball("Ear",(x+side*.425,-.04,2.54),(.09,.105,.135),skin)
         ball("Ear inner clay",(x+side*.455,-.132,2.54),(.038,.018,.065),blush,24,16)
