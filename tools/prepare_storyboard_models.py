@@ -1,13 +1,20 @@
 """Generate and auto-rig every storyboard character through three.ws."""
 from __future__ import annotations
-import argparse, json, os, re
+import argparse, json, os, re, sys
 from pathlib import Path
+
+# Direct execution sets sys.path[0] to tools/, so add the repository root
+# before importing sibling modules through the tools namespace.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from tools.threews_generator import generate_model_url
 from tools.threews_rig import rig_model
+
 def safe_id(value: str) -> str:
     value=re.sub(r"[^A-Za-z0-9_-]+","_",value.strip()).strip("_")
     if not value: raise ValueError("Character id cannot be converted to a safe filename")
     return value[:80]
+
 def prepare_storyboard(storyboard_path: str, output_dir: str, api_key: str) -> int:
     if not api_key.strip(): raise RuntimeError("THREE_WS_API_KEY is missing; generation was not started.")
     path=Path(storyboard_path); data=json.loads(path.read_text(encoding="utf-8")); root=Path.cwd().resolve()
@@ -41,8 +48,10 @@ def prepare_storyboard(storyboard_path: str, output_dir: str, api_key: str) -> i
         prepared+=1
     path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"THREEWS_STORYBOARD_READY characters={prepared}"); return prepared
+
 def main() -> int:
     parser=argparse.ArgumentParser(); parser.add_argument("--storyboard",default="storyboard/example.json")
     parser.add_argument("--output-dir",default="assets/generated"); args=parser.parse_args()
     prepare_storyboard(args.storyboard,args.output_dir,os.environ.get("THREE_WS_API_KEY","")); return 0
+
 if __name__=="__main__": main()
