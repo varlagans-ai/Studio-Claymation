@@ -32,3 +32,23 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
 GitHub Actions runs the same tests before the Blender render.
+
+
+## Optional external 3D model files
+
+A storyboard character or prop can reference a model file already stored inside the repository:
+
+```json
+{
+  "id": "courier_01",
+  "description": "Delivery courier in an orange jacket",
+  "model_path": "assets/models/courier.glb",
+  "transform": {
+    "location": [0, 0, 0],
+    "rotation_degrees": [0, 0, 0],
+    "scale": [1, 1, 1]
+  }
+}
+```
+
+Supported formats are GLB, glTF, FBX, OBJ, and BLEND. Paths must remain inside the repository, and the referenced file must exist. Blender imports explicitly assigned models, applies the transform, reuses a stable ID across shots, and writes `output/model_import_report.json`. When a storyboard character model is imported, the old prototype character is hidden for the render. This is model **import**, not automatic text-to-3D generation; a model file must be supplied first.
