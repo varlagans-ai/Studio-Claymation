@@ -177,65 +177,40 @@ def man(M):
     ball("Rounded nose tip",(x,-.495,2.48),(.09,.075,.07),skin)
     stroke("Smile upper",[(x-.12,-.447,2.31),(x,-.47,2.285),(x+.12,-.447,2.31)],dark,.014)
     stroke("Smile lower",[(x-.065,-.455,2.275),(x,-.46,2.26),(x+.065,-.455,2.275)],blush,.009)
-    # A continuous dark-clay scalp shell is the foundation of the hairstyle.
-    # Individual curls alone leave gaps that expose the smooth scalp as a gray dome.
-    cap_verts=[]; cap_faces=[]
-    cap_steps=24; cap_sides=128; theta_max=1.88
-    # Keep vertices local to the object origin so diagnostics and transforms
-    # report the scalp correctly. The shell is slightly inset beneath curls.
-    for row in range(cap_steps+1):
-        theta=theta_max*row/cap_steps
-        for col in range(cap_sides):
-            phi=math.tau*col/cap_sides
-            cap_verts.append((math.sin(theta)*math.cos(phi)*.505,
-                              math.sin(theta)*math.sin(phi)*.397,
-                              math.cos(theta)*.535))
-    for row in range(cap_steps):
-        for col in range(cap_sides):
-            a=row*cap_sides+col; b=row*cap_sides+(col+1)%cap_sides
-            # Reverse winding: the previous shell normals faced inward,
-            # producing a flat grey-looking dome under the studio lights.
-            cap_faces.append((a,a+cap_sides,b+cap_sides,b))
-    cap_mesh=bpy.data.meshes.new("Continuous sculpted scalp shell mesh")
-    cap_mesh.from_pydata(cap_verts,[],cap_faces)
-    bm=bmesh.new(); bm.from_mesh(cap_mesh)
-    bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
-    bm.to_mesh(cap_mesh); bm.free()
-    cap_mesh.materials.append(hair)
-    cap=bpy.data.objects.new("Continuous dark clay hair foundation",cap_mesh)
-    cap.location=(x,-.035,2.56)
-    bpy.context.collection.objects.link(cap)
-    for poly in cap_mesh.polygons: poly.use_smooth=True
-    cap_sub=cap.modifiers.new("Soft molded scalp surface","SUBSURF"); cap_sub.levels=2
+    # A separate smooth scalp shell made the hairstyle read as a gray helmet.
+    # Use a dark, slightly inset clay underlayer and let the sculpted curls define
+    # the visible silhouette instead.
+    underlayer = clay("Deep espresso hair underlayer",(.012,.007,.006),.98,.0,noise_scale=88,bump_strength=.22)
+    ball("Dark molded hair underlayer",(x,.015,2.91),(.475,.365,.255),underlayer,64,40)
     # Hand-formed curls sit outside this shell, so the hairstyle reads as one
     # continuous mass even between the individual sculpted locks.
-    curl_count=420
+    curl_count=1000
     golden_angle=math.pi*(3-math.sqrt(5))
     for i in range(curl_count):
         nz=1-2*(i+.5)/curl_count
-        if nz < -.10:
+        if nz < -.12:
             continue
         radial=math.sqrt(max(0.0,1-nz*nz))
         phi=i*golden_angle
         cp,sp=math.cos(phi),math.sin(phi)
         # Preserve a higher, irregular hairline over the face; let the curls
         # descend farther around the temples and back of the skull.
-        if sp < -.35 and nz < .47:
+        if sp < -.35 and nz < .42:
             continue
-        if abs(sp) <= .35 and nz < .08:
+        if abs(sp) <= .35 and nz < -.04:
             continue
         surface=Vector((x+cp*radial*.51,
                         -.035+sp*radial*.405,
                         2.56+nz*.55))
         normal=Vector((cp*radial/.51,sp*radial/.405,nz/.55)).normalized()
-        r=random.uniform(.060,.080)
+        r=random.uniform(.064,.086)
         center=surface+normal*(r*.62)
         curl=ball("Individually pinched hair curl",
                   tuple(center),(r*1.12,r*.98,r*.92),hair,28,18)
         curl.rotation_euler[1]=random.uniform(-.42,.42)
     # A deliberately irregular fringe breaks the hairline into soft curls.
-    for i in range(17):
-        xx=x-.40+i*.05
+    for i in range(21):
+        xx=x-.42+i*.042
         zz=2.875+random.uniform(-.035,.035)
         r=random.uniform(.052,.068)
         ball("Front fringe curl",(xx,-.365,zz),(r,r*.82,r*1.12),hair,28,18)
