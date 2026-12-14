@@ -16,6 +16,8 @@ No animal, character, or single story is mandatory. Each production should defin
 - Example input: `storyboard/example.json`
 - Validator and timeline compiler: `tools/storyboard_engine.py`
 - Automated tests: `tests/test_storyboard_engine.py`
+- Reusable asset manifest compiler: `tools/asset_manifest.py`
+- Blender exports `output/asset_manifest.json` with stable character/prop IDs, location records, per-shot usage, and action descriptions; the preview artifact includes this manifest.
 
 The data layer validates shot descriptions, character IDs and descriptions, locations, props, actions, frame rates, aspect ratios, and compiles sequential frame ranges. Blender now reads this storyboard to set the overall duration, output aspect ratio, frame rate, and per-shot camera framing / push-in or pull-out keyframes.
 
