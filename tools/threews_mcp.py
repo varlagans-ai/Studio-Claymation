@@ -36,6 +36,11 @@ def _decode_payload(raw):
         )
     structured = result.get("structuredContent")
     if isinstance(structured, dict):
+        if structured.get("error") or structured.get("isError"):
+            raise ThreeWSMCPError(
+                structured.get("message") or structured.get("reason")
+                or "three.ws menolak permintaan."
+            )
         return structured
     for block in result.get("content", []) or []:
         if isinstance(block, dict) and block.get("text"):
