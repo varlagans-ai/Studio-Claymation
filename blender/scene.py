@@ -183,21 +183,23 @@ def man(M):
     cap_mesh=bpy.data.meshes.new("Upper scalp shell mesh")
     cap_mesh.from_pydata(cap_verts,[],cap_faces)
     cap_mesh.update()
-    # Explicitly recalculate outward normals before adding shell thickness.
+    # Keep the shell as a single open surface: Solidify was producing a
+    # broad gray-looking inner/rim surface over the crown in Eevee.
     bm = bmesh.new()
     bm.from_mesh(cap_mesh)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(cap_mesh)
     bm.free()
     cap_mesh.update()
+    cap_mesh.materials.clear()
     cap_mesh.materials.append(hair)
     for poly in cap_mesh.polygons:
         poly.material_index=0
         poly.use_smooth=True
     hair_cap=bpy.data.objects.new("Dark clay upper scalp shell",cap_mesh)
     bpy.context.collection.objects.link(hair_cap)
-    cap_solid=hair_cap.modifiers.new("Thin handmade clay shell","SOLIDIFY")
-    cap_solid.thickness=.012
+    hair_cap.data.materials[0] = hair
+    hair_cap.active_material = hair
     for side in (-1,1):
         ball("Ear",(x+side*.49,-.035,2.55),(.105,.12,.15),skin)
         ball("Ear inset",(x+side*.515,-.145,2.55),(.045,.022,.075),blush)
