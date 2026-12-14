@@ -13,6 +13,11 @@ on:
           - preview
           - full
         default: preview
+      generate_models:
+        description: "Jalankan generator model eksternal (opsional; bisa gagal jika layanan memblokir runner)"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: studio-claymation-render
@@ -38,7 +43,7 @@ jobs:
           mkdir -p output
           blender --background --factory-startup --python tests/blender_model_import_smoke.py
       - name: Generate and auto-rig storyboard characters (free Studio)
-        continue-on-error: true
+        if: github.event_name == 'workflow_dispatch' && inputs.generate_models
         env:
           THREE_WS_API_KEY: ${{ secrets.THREE_WS_API_KEY }}
         run: |
@@ -69,7 +74,7 @@ jobs:
         if: github.event_name == 'push' || inputs.mode == 'preview'
         uses: actions/upload-artifact@v4
         with:
-          name: studio-claymation-preview
+          name: studio-claymation-prototype-preview
           path: |
             output/preview.png
             output/asset_manifest.json
