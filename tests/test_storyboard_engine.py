@@ -80,5 +80,58 @@ class AssetManifestTests(unittest.TestCase):
         with self.assertRaises(AssetManifestError):
             build_asset_manifest(self.story)
 
+
+import tempfile
+from pathlib import Path
+from tools.model_asset_pipeline import (
+    ModelAssetError, collect_model_references, resolve_model_file,
+    resolve_storyboard_models,
+)
+
+
+class ModelAssetPipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.story = {"shots": [
+            {"characters": [{"id": "hero", "description": "Hero", "model_path": "assets/models/hero.glb"}],
+             "props": [{"id": "box", "description": "Box"}]},
+            {"characters": [{"id": "hero", "description": "Hero", "model_path": "assets/models/hero.glb"}]}
+        ]}
+
+    def test_reuses_same_model_reference_across_shots(self):
+        refs = collect_model_references(self.story)
+        self.assertEqual(len(refs), 1)
+        self.assertEqual(refs[0]["id"], "hero")
+        self.assertEqual(refs[0]["used_in_shots"], [1, 2])
+
+    def test_rejects_conflicting_model_paths_for_same_id(self):
+        self.story["shots"][1]["characters"][0]["model_path"] = "assets/models/other.glb"
+        with self.assertRaises(ModelAssetError):
+            collect_model_references(self.story)
+
+    def test_rejects_parent_directory_traversal(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(ModelAssetError):
+                resolve_model_file(root, "../outside.glb")
+
+    def test_rejects_unsupported_model_format(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(ModelAssetError):
+                resolve_model_file(root, "assets/model.png")
+
+    def test_resolves_existing_project_relative_model(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = Path(root) / "assets" / "models" / "hero.glb"
+            model.parent.mkdir(parents=True)
+            model.write_bytes(b"glTF")
+            self.assertEqual(resolve_model_file(root, "assets/models/hero.glb"), model.resolve())
+            result = resolve_storyboard_models(self.story, root)
+            self.assertEqual(result[0]["resolved_path"], str(model.resolve()))
+
+    def test_missing_model_file_fails_clearly(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaisesRegex(ModelAssetError, "does not exist"):
+                resolve_storyboard_models(self.story, root)
+
+
 if __name__ == "__main__":
     unittest.main()
