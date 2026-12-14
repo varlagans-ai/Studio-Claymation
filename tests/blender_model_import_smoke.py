@@ -34,7 +34,19 @@ storyboard = {
         "props": []
     }]
 }
-report = import_storyboard_models(storyboard, ROOT)
+timeline = {
+    "frame_start": 1,
+    "shots": [
+        {"shot_index": 1, "start_frame": 1, "end_frame": 24},
+        {"shot_index": 2, "start_frame": 25, "end_frame": 48},
+    ],
+}
+# The same model is referenced only in shot 2 for this visibility test.
+storyboard["shots"] = [
+    {"characters": [], "props": []},
+    storyboard["shots"][0],
+]
+report = import_storyboard_models(storyboard, ROOT, timeline)
 assert len(report) == 1, report
 assert report[0]["id"] == "smoke_character", report
 assert report[0]["object_count"] >= 1, report
@@ -42,5 +54,14 @@ anchor = bpy.data.objects.get("Storyboard character smoke_character")
 assert anchor is not None, "Model anchor was not created"
 assert tuple(round(v, 3) for v in anchor.location) == (1.0, 2.0, 3.0)
 assert tuple(round(v, 3) for v in anchor.scale) == (2.0, 2.0, 2.0)
+model_objects = [obj for obj in anchor.children if obj.type == "MESH"]
+assert model_objects, "Imported mesh object was not parented to anchor"
+model_obj = model_objects[0]
+bpy.context.scene.frame_set(1)
+assert model_obj.hide_render, "Model should be hidden outside its assigned shot"
+bpy.context.scene.frame_set(25)
+assert not model_obj.hide_render, "Model should be visible in its assigned shot"
+bpy.context.scene.frame_set(49)
+assert model_obj.hide_render, "Model should be hidden after its assigned shot"
 print("BLENDER_MODEL_IMPORT_SMOKE_OK", report)
 model_path.unlink(missing_ok=True)
