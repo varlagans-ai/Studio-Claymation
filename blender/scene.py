@@ -169,44 +169,6 @@ def man(M):
     animate_location(hand,[(1,(sx+.23,-.16,1.15)),(32,(sx+.30,-.16,1.42)),(48,(sx+.30,-.16,1.38)),(64,(sx+.30,-.16,1.43)),(82,(sx+.23,-.16,1.15)),(120,(sx+.23,-.16,1.15))])
     animate_rotation(head,[(1,(0,0,0)),(28,(0,0,.035)),(52,(0,0,-.035)),(78,(0,0,.02)),(120,(0,0,0))])
 
-def cat(M):
-    orange,stripe,cream,pink,dark,white=M; x=.86
-    body=ball("Cat pear shaped body",(x,.04,.63),(.43,.37,.49),orange,64,40)
-    chest=ball("Cat bib",(x,-.235,.72),(.29,.19,.34),cream)
-    head=ball("Cat broad round head",(x,-.075,1.23),(.40,.34,.37),orange,64,40)
-    # Muzzle pads give the face a feline silhouette
-    for side in (-1,1):
-        ball("Muzzle pad",(x+side*.09,-.385,1.09),(.12,.075,.085),cream)
-        ball("Cat eye rim",(x+side*.145,-.39,1.27),(.09,.045,.105),cream)
-        ball("Cat eye",(x+side*.145,-.432,1.27),(.052,.023,.071),dark)
-        ball("Cat eye glint",(x+side*.13,-.452,1.30),(.016,.009,.019),white,20,12)
-    ball("Pink cat nose",(x,-.46,1.13),(.05,.035,.04),pink)
-    stroke("Cat mouth",[(x,-.455,1.10),(x,-.46,1.045),(x-.06,-.44,1.02)],dark,.009)
-    stroke("Cat mouth smile",[(x,-.46,1.045),(x+.06,-.44,1.02)],dark,.009)
-    # rounded triangular ears
-    for side in (-1,1):
-        ear=capsule("Rounded pointed ear",(x+side*.25,-.04,1.40),(x+side*.30,-.04,1.68),.13,orange,.025)
-        ball("Pink inner ear",(x+side*.285,-.145,1.51),(.065,.025,.12),pink)
-    # four legs and soft paws
-    for side,dx in (("frontL",-.20),("frontR",.20),("backL",-.29),("backR",.29)):
-        yy=-.19 if "front" in side else .20
-        ball("Cat "+side+" leg",(x+dx,yy,.31),(.12,.14,.27),orange)
-        ball("Cat paw",(x+dx,yy-.10,.12),(.15,.17,.10),orange)
-    # Tail with a separate base and curved raised silhouette
-    tail=stroke("Raised curling tail",[(x+.34,.18,.48),(x+.56,.19,.60),(x+.66,.17,.84),(x+.60,.14,1.00)],orange,.075)
-    # Tabby marks on forehead and flanks
-    for dx in (-.20,-.10,0,.10,.20):
-        stroke("Forehead tabby marking",[(x+dx,-.385,1.53),(x+dx*.85,-.405,1.47),(x+dx*.7,-.39,1.41)],stripe,.018)
-    for side in (-1,1):
-        for j in range(3):
-            stroke("Tabby flank marking",[(x+side*.30,-.12,.55+j*.12),(x+side*.40,-.18,.63+j*.12),(x+side*.42,-.12,.71+j*.12)],stripe,.022)
-    # whiskers
-    for side in (-1,1):
-        for j in range(2):
-            stroke("Cat whisker",[(x+side*.14,-.42,1.08-j*.025),(x+side*.32,-.43,1.10-j*.045),(x+side*.42,-.40,1.08-j*.05)],dark,.006)
-    animate_location(body,[(1,(x,.04,.63)),(18,(x,.04,.69)),(36,(x,.04,.63)),(54,(x,.04,.68)),(72,(x,.04,.63)),(90,(x,.04,.69)),(108,(x,.04,.63)),(120,(x,.04,.63))])
-    animate_rotation(tail,[(1,(0,0,0)),(24,(0,.22,0)),(48,(0,-.18,0)),(72,(0,.20,0)),(96,(0,-.12,0)),(120,(0,0,0))])
-
 def environment(M):
     wall,trim,wood,glass,pot,leaf,ground,stone=M
     # handcrafted miniature studio courtyard, softened rather than a blank cyclorama
@@ -245,10 +207,6 @@ def main():
     iris=clay("Brown iris clay",(.19,.105,.065),.65,.01)
     blush=clay("Rose clay",(.70,.27,.25),.92,.06)
     stitch=clay("Subtle seam clay",(.16,.17,.19),.96,.01)
-    orange=clay("Tangerine cat clay",(.91,.36,.075),.93,.07)
-    stripe=clay("Burnt orange stripes",(.42,.12,.035),.94,.01)
-    cream=clay("Cream muzzle clay",(.98,.76,.50),.92,.05)
-    pink=clay("Pink ear clay",(.78,.30,.34),.92,.04)
     wall=clay("Warm plaster",(.43,.32,.24),.98,.01)
     trim=clay("Cream painted trim",(.75,.62,.46),.96,.01)
     wood=clay("Walnut wood",(.20,.075,.035),.94,.01)
@@ -259,7 +217,6 @@ def main():
     stone=clay("Stone pavers",(.36,.30,.24),.98,.01)
     environment((wall,trim,wood,glass,pot,leaf,ground,stone))
     man((skin,hoodie,hair,dark,white,iris,blush,stitch))
-    cat((orange,stripe,cream,pink,dark,white))
     world=bpy.data.worlds.new("Warm cinematic world"); bpy.context.scene.world=world; world.use_nodes=True
     world.node_tree.nodes["Background"].inputs["Color"].default_value=(.20,.15,.11,1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value=.42
