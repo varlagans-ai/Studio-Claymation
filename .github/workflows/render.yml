@@ -33,6 +33,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y blender ffmpeg libegl1 libgl1
+      - name: Validate Blender model importer
+        run: |
+          mkdir -p output
+          blender --background --factory-startup --python tests/blender_model_import_smoke.py
       - name: Render integrated scene preview
         if: github.event_name == 'push' || inputs.mode == 'preview'
         env:
