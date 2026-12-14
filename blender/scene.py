@@ -20,6 +20,35 @@ def clay(name, color, rough=.9, subsurface=.04, noise_scale=42, bump_strength=.1
     l.new(broad.outputs["Fac"],ramp.inputs["Fac"]); l.new(ramp.outputs["Color"],bs.inputs["Base Color"])
     return m
 
+def apply_clay_finish(objects):
+    """Give imported meshes a tactile clay surface while preserving their base colors."""
+    converted = 0
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        slots = list(obj.data.materials)
+        if not slots:
+            slots = [None]
+        for index, source in enumerate(slots):
+            color = tuple(source.diffuse_color[:3]) if source else (0.52, 0.34, 0.24)
+            if source and source.use_nodes and source.node_tree:
+                principled = next((node for node in source.node_tree.nodes if node.type == "BSDF_PRINCIPLED"), None)
+                if principled:
+                    base = principled.inputs.get("Base Color")
+                    if base and not base.is_linked:
+                        color = tuple(base.default_value[:3])
+            finish = clay(
+                "Clay Finish - " + (source.name if source else obj.name),
+                color, rough=.92, subsurface=.07, noise_scale=72, bump_strength=.20,
+            )
+            if index < len(obj.data.materials):
+                obj.data.materials[index] = finish
+            else:
+                obj.data.materials.append(finish)
+            converted += 1
+    return converted
+
+
 def ball(name, loc, scale, mat, seg=48, rings=32):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=seg,ring_count=rings,location=loc)
     o=bpy.context.object; o.name=name; o.scale=scale; bpy.ops.object.shade_smooth(); o.data.materials.append(mat)
@@ -209,6 +238,9 @@ def import_storyboard_models(storyboard, project_root, timeline=None):
         imported = list(set(bpy.data.objects) - before)
         if not imported:
             raise RuntimeError(f"Model import produced no objects: {record['id']} ({path})")
+
+        clay_material_count = apply_clay_finish(imported)
+        print(f"Applied tactile clay finish to {clay_material_count} material slot(s) for {record['id']}")
 
         transform = record["transform"]
         anchor = bpy.data.objects.new(f"Storyboard {record['type']} {record['id']}", None)
