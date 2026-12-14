@@ -3,8 +3,10 @@ import bpy, os
 from mathutils import Vector
 ROOT = os.path.abspath("assets/library")
 human_file = os.path.join(ROOT, "human", "Superhero_Male_FullBody.gltf")
-if not os.path.isfile(human_file):
-    raise RuntimeError("Starter human asset missing; run tools/fetch_story_assets.py first")
+cat_file = os.path.join(ROOT, "cat", "animal_cat.glb")
+for required in (human_file, cat_file):
+    if not os.path.isfile(required):
+        raise RuntimeError("Starter asset missing: %s; run tools/fetch_story_assets.py first" % required)
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=human_file)
@@ -17,6 +19,18 @@ bone_count = sum(len(rig.data.bones) for rig in human_rigs)
 if bone_count < 10:
     raise RuntimeError("Human starter armature has too few bones: %d" % bone_count)
 for obj in human_objects: obj.location.x -= 1.15
+
+# Import the separate CC0 cat starter and validate that a mesh is present.
+bpy.ops.import_scene.gltf(filepath=cat_file)
+cat_objects = [o for o in bpy.context.scene.objects if o not in human_objects]
+cat_meshes = [o for o in cat_objects if o.type == "MESH"]
+cat_rigs = [o for o in cat_objects if o.type == "ARMATURE"]
+if not cat_meshes:
+    raise RuntimeError("Cat starter GLB imported without a mesh")
+for obj in cat_objects:
+    obj.location.x += 1.15
+print("ASSET_CHECK cat_meshes=%d cat_rigs=%d" % (len(cat_meshes), len(cat_rigs)))
+
 actions = list(bpy.data.actions)
 print("ASSET_CHECK human_meshes=%d human_rigs=%d bones=%d actions=%d" %
       (len(human_meshes), len(human_rigs), bone_count, len(actions)))
@@ -38,9 +52,9 @@ floor_mat.diffuse_color = (0.12, 0.095, 0.08, 1)
 floor.data.materials.append(floor_mat)
 def point(obj, target):
     obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
-bpy.ops.object.camera_add(location=(3.05, -9.5, 3.4))
+bpy.ops.object.camera_add(location=(0, -9.5, 3.4))
 camera = bpy.context.object
-point(camera, (-1.15, 0, 1.05))
+point(camera, (0, 0, 1.05))
 camera.data.type = "ORTHO"
 camera.data.ortho_scale = 5.7
 bpy.context.scene.camera = camera
