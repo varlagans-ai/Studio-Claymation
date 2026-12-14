@@ -329,7 +329,7 @@ if __name__=="__main__":
         scene.render.resolution_y = 640
         scene.render.resolution_x = round(640 * aspect)
         scene.render.filepath=os.path.abspath("output/preview.png")
-        scene.frame_set(32)
+        scene.frame_set(min(32, scene.frame_end))
         bpy.ops.render.render(write_still=True)
     else:
         bpy.ops.render.render(animation=True)
