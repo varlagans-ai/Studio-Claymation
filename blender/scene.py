@@ -202,6 +202,16 @@ def man(M):
         zz=2.875+random.uniform(-.035,.035)
         r=random.uniform(.052,.068)
         ball("Front fringe curl",(xx,-.365,zz),(r,r*.82,r*1.12),hair,28,18)
+    # Remove any legacy oversized scalp shell left by earlier prototype revisions.
+    # Keep the peach head mesh and all small individually modeled curls.
+    for candidate in list(set(bpy.data.objects) - existing_objects):
+        if candidate.type != "MESH" or candidate.name == head.name:
+            continue
+        dims=candidate.dimensions
+        center=candidate.location
+        if center.z > 2.88 and dims.x > .70 and dims.y > .48 and dims.z > .28:
+            print("Removing obsolete smooth scalp shell:", candidate.name, tuple(round(v,3) for v in dims))
+            bpy.data.objects.remove(candidate, do_unlink=True)
     # drawstrings
     for side in (-1,1):
         stroke("Hood drawstring",[(x+side*.10,-.37,1.98),(x+side*.12,-.39,1.78),(x+side*.13,-.39,1.69)],stitch,.012)
