@@ -15,7 +15,8 @@ def safe_id(value: str) -> str:
     if not value: raise ValueError("Character id cannot be converted to a safe filename")
     return value[:80]
 
-def prepare_storyboard(storyboard_path: str, output_dir: str, api_key: str = "") -> int:
+def prepare_storyboard(storyboard_path: str, output_dir: str, api_key: str) -> int:
+    if not api_key.strip(): raise RuntimeError("THREE_WS_API_KEY is missing; generation was not started.")
     path=Path(storyboard_path); data=json.loads(path.read_text(encoding="utf-8")); root=Path.cwd().resolve()
     target_dir=Path(output_dir); target_dir.mkdir(parents=True,exist_ok=True); characters={}
     for shot in data.get("shots",[]):
@@ -51,6 +52,6 @@ def prepare_storyboard(storyboard_path: str, output_dir: str, api_key: str = "")
 def main() -> int:
     parser=argparse.ArgumentParser(); parser.add_argument("--storyboard",default="storyboard/example.json")
     parser.add_argument("--output-dir",default="assets/generated"); args=parser.parse_args()
-    prepare_storyboard(args.storyboard,args.output_dir); return 0
+    prepare_storyboard(args.storyboard,args.output_dir,os.environ.get("THREE_WS_API_KEY","")); return 0
 
 if __name__=="__main__": main()

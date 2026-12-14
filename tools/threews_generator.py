@@ -15,7 +15,7 @@ def validate_prompt(prompt: str) -> str:
     if len(prompt) > MAX_PROMPT_LENGTH:
         raise ThreeWSGenerationError(f"Prompt maksimal {MAX_PROMPT_LENGTH} karakter.")
     return prompt
-def generate_model_url(prompt: str, api_key: str = "") -> str:
+def generate_model_url(prompt: str, api_key: str) -> str:
     prompt = validate_prompt(prompt)
     try:
         result = call_tool("forge_free", {"prompt": prompt, "tier": "standard",
@@ -41,12 +41,12 @@ def _download_glb(url: str, output_path: str | Path) -> Path:
     if len(data) < 4 or data[:4] != b"glTF": raise ThreeWSGenerationError("File hasil unduhan bukan GLB yang valid.")
     destination = Path(output_path); destination.parent.mkdir(parents=True, exist_ok=True); destination.write_bytes(data)
     return destination
-def generate_model(prompt: str, output_path: str | Path, api_key: str = "") -> Path:
+def generate_model(prompt: str, output_path: str | Path, api_key: str) -> Path:
     return _download_glb(generate_model_url(prompt, api_key), output_path)
 def main(argv=None) -> int:
     parser=argparse.ArgumentParser(description="Generate one textured GLB with three.ws free Studio.")
     parser.add_argument("--prompt",required=True); parser.add_argument("--output",required=True); args=parser.parse_args(argv)
-    try: path=generate_model(args.prompt,args.output)
+    try: path=generate_model(args.prompt,args.output,os.environ.get("THREE_WS_API_KEY",""))
     except ThreeWSGenerationError as exc: print(f"ERROR: {exc}",file=sys.stderr); return 2
     print(f"GLB_GENERATED: {path}"); return 0
 if __name__=="__main__": raise SystemExit(main())

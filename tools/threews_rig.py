@@ -36,7 +36,7 @@ def _download_glb(url: str, output_path: str | Path) -> Path:
     return destination
 
 
-def rig_model(glb_url: str, output_path: str | Path, api_key: str = "") -> Path:
+def rig_model(glb_url: str, output_path: str | Path, api_key: str) -> Path:
     source = urlparse(glb_url)
     if source.scheme != "https" or not source.hostname:
         raise ThreeWSRigError("Sumber model harus URL HTTPS publik.")
@@ -59,7 +59,7 @@ def main(argv=None) -> int:
     parser.add_argument("--output", required=True)
     args = parser.parse_args(argv)
     try:
-        path = rig_model(args.glb_url, args.output)
+        path = rig_model(args.glb_url, args.output, os.environ.get("THREE_WS_API_KEY", ""))
     except ThreeWSRigError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
