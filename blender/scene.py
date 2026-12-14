@@ -249,31 +249,35 @@ def man(M):
         pts=[(xx,-.27,3.12),(xx-.035,-.18,3.19),(xx+.015,-.06,3.22),(xx+.07,.08,3.17),(xx+.10,.16,3.10)]
         stroke("Swept crown clay lock",pts,hair,.050)
 
-    # Companion cat is built into the same visual world and remains a separate reusable subject.
-    cx=.94
-    organic_metaball("Plump orange tabby body",[
-        ((cx,.12,.37),.36,2.0),((cx-.18,.09,.36),.29,2.0),((cx+.18,.09,.36),.29,2.0)],clay("Orange tabby clay",(.78,.255,.055),.97,.07),.03)
-    cat_orange=bpy.data.materials["Orange tabby clay"]
+    # Companion cat: compact seated silhouette, fully inside the portrait frame.
+    cx=.56
+    cat_orange=clay("Orange tabby clay",(.78,.255,.055),.97,.07)
     cat_cream=clay("Warm cream muzzle",(.91,.70,.48),.96,.04)
     cat_stripe=clay("Burnt orange stripes",(.30,.075,.025),.96,.03)
     cat_pink=clay("Cat nose pink",(.62,.20,.18),.9,.02)
-    organic_metaball("Rounded tabby head",[
-        ((cx,-.12,.78),.285,2.0),((cx-.10,-.13,.77),.20,2.0),((cx+.10,-.13,.77),.20,2.0)],cat_orange,.028)
+    organic_metaball("Plump orange tabby body",[
+        ((cx,.12,.35),.30,2.0),((cx-.15,.09,.34),.24,2.0),((cx+.15,.09,.34),.24,2.0)],cat_orange,.026)
+    # Four short visible paws anchor the body to the floor.
     for side in (-1,1):
-        ear=organic_metaball("Soft triangular cat ear",[
-            ((cx+side*.19,-.12,.96),.15,2.0),((cx+side*.21,-.12,1.08),.09,2.0)],cat_orange,.025)
-        ball("Cat inner ear",(cx+side*.21,-.245,1.02),(.045,.018,.075),cat_pink,24,16)
-        ball("Cat eye",(cx+side*.105,-.386,.81),(.043,.018,.025),dark,24,16)
-        ball("Cat muzzle",(cx+side*.055,-.39,.695),(.075,.035,.055),cat_cream,28,20)
-    ball("Cat nose",(cx,-.425,.72),(.028,.018,.022),cat_pink,20,12)
+        for front in (-1,1):
+            ball("Tabby rounded paw",(cx+side*.17,-.12 if front<0 else .22,.105),(.105,.13,.105),cat_orange,32,20)
+    organic_metaball("Rounded tabby head",[
+        ((cx,-.12,.72),.245,2.0),((cx-.085,-.13,.72),.17,2.0),((cx+.085,-.13,.72),.17,2.0)],cat_orange,.026)
+    for side in (-1,1):
+        organic_metaball("Soft triangular cat ear",[
+            ((cx+side*.16,-.12,.88),.125,2.0),((cx+side*.18,-.12,.98),.075,2.0)],cat_orange,.024)
+        ball("Cat inner ear",(cx+side*.18,-.235,.93),(.036,.016,.060),cat_pink,24,16)
+        ball("Cat eye",(cx+side*.09,-.345,.75),(.034,.014,.022),dark,24,16)
+        ball("Cat muzzle",(cx+side*.045,-.35,.65),(.060,.028,.045),cat_cream,28,20)
+    ball("Cat nose",(cx,-.378,.67),(.024,.016,.019),cat_pink,20,12)
     for j in range(5):
-        xx=cx-.16+j*.08
-        stroke("Tabby forehead marking",[(xx,-.35,.97),(xx+.018,-.38,.90)],cat_stripe,.012)
+        xx=cx-.13+j*.065
+        stroke("Tabby forehead marking",[(xx,-.315,.87),(xx+.014,-.34,.81)],cat_stripe,.010)
     for side in (-1,1):
         for j in range(3):
-            z=.30+j*.085
-            stroke("Tabby flank marking",[(cx+side*.23,-.12,z),(cx+side*.32,-.08,z+.05)],cat_stripe,.016)
-    stroke("Curled tabby tail",[(cx+.25,.18,.34),(cx+.48,.18,.46),(cx+.53,.12,.66),(cx+.42,.04,.74)],cat_orange,.055)
+            z=.27+j*.075
+            stroke("Tabby flank marking",[(cx+side*.19,-.10,z),(cx+side*.265,-.06,z+.04)],cat_stripe,.013)
+    stroke("Curled tabby tail",[(cx+.22,.18,.31),(cx+.37,.18,.42),(cx+.40,.12,.58),(cx+.32,.04,.65)],cat_orange,.045)
 
     # Gentle breathing and head movement for the blocking animation.
     torso=bpy.data.objects.get("Unified sculpted hoodie body")
@@ -703,7 +707,7 @@ def main():
         ("Face fill",(0,-4,2.2),115,3.2,(1.0,.92,.82),(0,0,1.8))]:
         bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object; l.name=name; l.data.energy=power; l.data.shape="DISK"; l.data.size=size; l.data.color=color; aim(l,target)
     # Frame the actual character center instead of the world origin.
-    bpy.ops.object.camera_add(location=(-.10,-9.8,2.95)); cam=bpy.context.object; aim(cam,(-.10,1.0,1.78)); cam.data.type="ORTHO"; cam.data.ortho_scale=5.35; bpy.context.scene.camera=cam
+    bpy.ops.object.camera_add(location=(.02,-10.2,3.00)); cam=bpy.context.object; aim(cam,(.02,1.0,1.72)); cam.data.type="ORTHO"; cam.data.ortho_scale=5.75; bpy.context.scene.camera=cam
     scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=120; scene.render.fps=24
     engines={i.identifier for i in scene.render.bl_rna.properties["engine"].enum_items}
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
