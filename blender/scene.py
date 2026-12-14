@@ -177,24 +177,32 @@ def man(M):
     ball("Rounded nose tip",(x,-.495,2.48),(.09,.075,.07),skin)
     stroke("Smile upper",[(x-.12,-.447,2.31),(x,-.47,2.285),(x+.12,-.447,2.31)],dark,.014)
     stroke("Smile lower",[(x-.065,-.455,2.275),(x,-.46,2.26),(x+.065,-.455,2.275)],blush,.009)
-    # Dense hand-formed curls cover the entire scalp; no exposed smooth helmet dome.
-    # No smooth cap: the curls themselves form the complete hair silhouette.
-    # Fibonacci-like distribution over the upper/front ellipsoid surface.
-    curl_count=240
+    # Hand-formed curls sit OUTSIDE the actual head ellipsoid.
+    # The previous layout used a smaller, offset ellipsoid, burying most curls
+    # inside the head and leaving a smooth dome exposed between them.
+    curl_count=420
     golden_angle=math.pi*(3-math.sqrt(5))
     for i in range(curl_count):
         nz=1-2*(i+.5)/curl_count
-        if nz < -.12:
+        if nz < -.10:
             continue
         radial=math.sqrt(max(0.0,1-nz*nz))
         phi=i*golden_angle
-        xx=x+math.cos(phi)*radial*.475
-        yy=.015+math.sin(phi)*radial*.385
-        zz=2.91+nz*.255
-        # Bring curls forward over the forehead and temples.
-        r=random.uniform(.052,.073)
+        cp,sp=math.cos(phi),math.sin(phi)
+        # Preserve a higher, irregular hairline over the face; let the curls
+        # descend farther around the temples and back of the skull.
+        if sp < -.35 and nz < .47:
+            continue
+        if abs(sp) <= .35 and nz < .08:
+            continue
+        surface=Vector((x+cp*radial*.51,
+                        -.035+sp*radial*.405,
+                        2.56+nz*.55))
+        normal=Vector((cp*radial/.51,sp*radial/.405,nz/.55)).normalized()
+        r=random.uniform(.060,.080)
+        center=surface+normal*(r*.62)
         curl=ball("Individually pinched hair curl",
-                  (xx,yy,zz),(r*1.12,r*.98,r*.92),hair,28,18)
+                  tuple(center),(r*1.12,r*.98,r*.92),hair,28,18)
         curl.rotation_euler[1]=random.uniform(-.42,.42)
     # A deliberately irregular fringe breaks the hairline into soft curls.
     for i in range(17):
@@ -202,16 +210,6 @@ def man(M):
         zz=2.875+random.uniform(-.035,.035)
         r=random.uniform(.052,.068)
         ball("Front fringe curl",(xx,-.365,zz),(r,r*.82,r*1.12),hair,28,18)
-    # Remove any legacy oversized scalp shell left by earlier prototype revisions.
-    # Keep the peach head mesh and all small individually modeled curls.
-    for candidate in list(set(bpy.data.objects) - existing_objects):
-        if candidate.type != "MESH" or candidate.name == head.name:
-            continue
-        dims=candidate.dimensions
-        center=candidate.location
-        if center.z > 2.88 and dims.x > .70 and dims.y > .48 and dims.z > .28:
-            print("Removing obsolete smooth scalp shell:", candidate.name, tuple(round(v,3) for v in dims))
-            bpy.data.objects.remove(candidate, do_unlink=True)
     # drawstrings
     for side in (-1,1):
         stroke("Hood drawstring",[(x+side*.10,-.37,1.98),(x+side*.12,-.39,1.78),(x+side*.13,-.39,1.69)],stitch,.012)
@@ -446,14 +444,6 @@ def main():
     stone=clay("Stone pavers",(.36,.30,.24),.98,.01)
     environment((wall,trim,wood,glass,pot,leaf,ground,stone))
     man((skin,hoodie,hair,dark,white,iris,blush,stitch))
-    # The dense curls and head should not cast a giant dome-shaped shadow onto the backdrop.
-    for candidate in bpy.context.scene.objects:
-        if candidate.type == "MESH" and (
-            candidate.name == "Large sculpted head"
-            or "hair curl" in candidate.name.lower()
-            or "fringe curl" in candidate.name.lower()
-        ):
-            candidate.visible_shadow = False
     world=bpy.data.worlds.new("Warm cinematic world"); bpy.context.scene.world=world; world.use_nodes=True
     world.node_tree.nodes["Background"].inputs["Color"].default_value=(.20,.15,.11,1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value=.28
