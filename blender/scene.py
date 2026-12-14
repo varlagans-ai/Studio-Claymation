@@ -137,8 +137,10 @@ def man(M):
         ball(side+" shoe",(x+dx,-.13,.19),(.255,.36,.17),dark)
         ball(side+" shoe toe",(x+dx,-.36,.19),(.17,.17,.105),hood)
         stroke(side+" sole",[(x+dx-.20,-.34,.105),(x+dx,-.43,.09),(x+dx+.20,-.34,.105)],stitch,.012)
-    torso=sculpted_loft("Tailored sculpted hoodie torso",(x,0,1.43),[(-.68,.32,.27,0),(-.58,.43,.31,0),(-.34,.49,.34,0),(-.08,.53,.35,0),(.20,.59,.36,0),(.43,.55,.34,0),(.60,.39,.29,0),(.69,.25,.22,0)],hood,64)
-    ball("Hood draped behind neck",(x,.18,1.94),(.43,.29,.38),hood)
+    torso=sculpted_loft("One-piece tailored hoodie torso",(x,0,1.43),[(-.72,.34,.29,0),(-.64,.43,.32,0),(-.48,.49,.34,0),(-.28,.52,.36,0),(-.06,.55,.36,0),(.20,.59,.36,0),(.43,.55,.34,0),(.60,.39,.29,0),(.69,.25,.22,0)],hood,64)
+    # Continuous rounded hip/waist volume closes the visible gap above the trousers.
+    ball("Integrated hoodie hem",(x,.005,.91),(.49,.325,.22),hood,56,36)
+    ball("Hood draped behind neck",(x,.18,1.94),(.39,.27,.34),hood)
     ball("Neck",(x,-.02,2.03),(.19,.19,.23),skin)
     # Hood opening, collar, pocket and seams
     ball("Hood opening",(x,-.30,1.96),(.29,.085,.17),dark)
@@ -150,8 +152,8 @@ def man(M):
     shoulders=[]
     for side in (-1,1):
         sx=x+side*.48
-        sh=ball("Rounded hoodie shoulder",(sx,-.005,1.73),(.205,.245,.22),hood)
-        sleeve=sculpted_tube("Sculpted padded hoodie sleeve",(sx,-.015,1.72),(sx+side*.25,-.12,1.30),[(0,.175,.19),(.18,.17,.18),(.42,.155,.165),(.70,.14,.15),(.90,.13,.14),(1,.125,.135)],hood)
+        sh=ball("Blended hoodie shoulder",(sx,-.005,1.72),(.165,.205,.18),hood)
+        sleeve=sculpted_tube("Continuous tapered hoodie sleeve",(sx,-.015,1.72),(sx+side*.25,-.12,1.30),[(0,.19,.20),(.18,.18,.19),(.42,.16,.17),(.70,.145,.155),(.90,.13,.14),(1,.125,.135)],hood)
         sleeve.rotation_mode="XYZ"
         cuff=ball("Ribbed sleeve cuff",(sx+side*.22,-.12,1.29),(.15,.16,.12),dark)
         hand=ball("Sculpted mitten hand",(sx+side*.23,-.16,1.15),(.145,.13,.17),skin,40,28)
@@ -175,20 +177,31 @@ def man(M):
     ball("Rounded nose tip",(x,-.495,2.48),(.09,.075,.07),skin)
     stroke("Smile upper",[(x-.12,-.447,2.31),(x,-.47,2.285),(x+.12,-.447,2.31)],dark,.014)
     stroke("Smile lower",[(x-.065,-.455,2.275),(x,-.46,2.26),(x+.065,-.455,2.275)],blush,.009)
-    # Hair cap is hidden under many individually modeled curls, not a smooth helmet
-    ball("Hair underlayer",(x,.015,2.94),(.49,.40,.27),hair,56,36)
-    for row in range(6):
-        z=2.76+row*.09; count=19 if row<4 else 14
-        for i in range(count):
-            t=math.tau*i/count
-            xx=x+math.cos(t)*(.46-row*.012); yy=.01+math.sin(t)*(.37-row*.012)
-            if yy<-.18 and z<2.93: continue
-            r=random.uniform(.052,.078)
-            curl=ball("Hand-rolled hair curl",(xx,yy,z+random.uniform(-.018,.018)),(r*1.12,r*.92,r*.82),hair,24,16)
-            curl.rotation_euler[1]=random.uniform(-.5,.5)
-    for i in range(13):
-        xx=x-.39+i*.065
-        ball("Curly fringe",(xx,-.345,2.86+random.uniform(-.025,.025)),(.058,.060,.078),hair,24,16)
+    # Dense hand-formed curls cover the entire scalp; no exposed smooth helmet dome.
+    ball("Hair underlayer",(x,.035,2.91),(.455,.365,.205),hair,64,40)
+    # Fibonacci-like distribution over the upper/front ellipsoid surface.
+    curl_count=156
+    golden_angle=math.pi*(3-math.sqrt(5))
+    for i in range(curl_count):
+        nz=1-2*(i+.5)/curl_count
+        if nz < -.12:
+            continue
+        radial=math.sqrt(max(0.0,1-nz*nz))
+        phi=i*golden_angle
+        xx=x+math.cos(phi)*radial*.475
+        yy=.015+math.sin(phi)*radial*.385
+        zz=2.91+nz*.255
+        # Bring curls forward over the forehead and temples.
+        r=random.uniform(.052,.073)
+        curl=ball("Individually pinched hair curl",
+                  (xx,yy,zz),(r*1.12,r*.98,r*.92),hair,28,18)
+        curl.rotation_euler[1]=random.uniform(-.42,.42)
+    # A deliberately irregular fringe breaks the hairline into soft curls.
+    for i in range(17):
+        xx=x-.40+i*.05
+        zz=2.875+random.uniform(-.035,.035)
+        r=random.uniform(.052,.068)
+        ball("Front fringe curl",(xx,-.365,zz),(r,r*.82,r*1.12),hair,28,18)
     # drawstrings
     for side in (-1,1):
         stroke("Hood drawstring",[(x+side*.10,-.37,1.98),(x+side*.12,-.39,1.78),(x+side*.13,-.39,1.69)],stitch,.012)
@@ -425,11 +438,11 @@ def main():
     man((skin,hoodie,hair,dark,white,iris,blush,stitch))
     world=bpy.data.worlds.new("Warm cinematic world"); bpy.context.scene.world=world; world.use_nodes=True
     world.node_tree.nodes["Background"].inputs["Color"].default_value=(.20,.15,.11,1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value=.42
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value=.28
     for name,loc,power,size,color,target in [
-        ("Large soft key",(-3.8,-4.8,6.2),1050,4.5,(1.0,.78,.57),(0,0,1.6)),
-        ("Golden rim",(3.5,1.0,4.6),780,3.0,(1.0,.55,.30),(0,0,1.7)),
-        ("Face fill",(0,-4,2.2),260,3.0,(1.0,.88,.72),(0,0,1.8))]:
+        ("Large soft key",(-3.8,-4.8,6.2),620,4.8,(1.0,.82,.68),(0,0,1.6)),
+        ("Golden rim",(3.5,1.0,4.6),360,3.4,(1.0,.68,.45),(0,0,1.7)),
+        ("Face fill",(0,-4,2.2),115,3.2,(1.0,.92,.82),(0,0,1.8))]:
         bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object; l.name=name; l.data.energy=power; l.data.shape="DISK"; l.data.size=size; l.data.color=color; aim(l,target)
     bpy.ops.object.camera_add(location=(0.0,-9.8,2.85)); cam=bpy.context.object; aim(cam,(0,1.0,1.83)); cam.data.type="ORTHO"; cam.data.ortho_scale=5.35; bpy.context.scene.camera=cam
     scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=120; scene.render.fps=24
