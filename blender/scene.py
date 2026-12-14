@@ -128,121 +128,152 @@ def animate_location(o, keys):
 def animate_rotation(o, keys):
     for f,rot in keys: o.rotation_euler=rot; o.keyframe_insert(data_path="rotation_euler",frame=f)
 
+def organic_metaball(name, elements, material, resolution=.035):
+    """Fuse neighboring clay volumes into one continuous sculpted surface."""
+    mb=bpy.data.metaballs.new(name); mb.resolution=resolution; mb.render_resolution=resolution; mb.threshold=.62
+    ob=bpy.data.objects.new(name,mb); bpy.context.collection.objects.link(ob)
+    for co, radius, stiffness in elements:
+        e=mb.elements.new(); e.co=co; e.radius=radius; e.stiffness=stiffness
+    bpy.context.view_layer.objects.active=ob; ob.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    ob=bpy.context.object; ob.name=name; ob.data.materials.append(material)
+    for poly in ob.data.polygons: poly.use_smooth=True
+    ob.select_set(False)
+    return ob
+
+
 def man(M):
-    existing_objects = set(bpy.data.objects)
-    skin,hood,hair,dark,white,iris,blush,stitch=M; x=-.72
-    # compact stylized human proportions: oversized sculpted head, shaped hoodie, short legs
-    for side,dx in (("L",-.23),("R",.23)):
-        sculpted_loft(side+" sculpted trouser leg",(x+dx,.02,.72),[(-.50,.13,.15,0),(-.40,.17,.19,0),(-.20,.19,.20,0),(.05,.20,.21,0),(.32,.18,.19,0),(.49,.17,.18,0)],hood)
-        ball(side+" shoe",(x+dx,-.13,.19),(.255,.36,.17),dark)
-        ball(side+" shoe toe",(x+dx,-.36,.19),(.17,.17,.105),hood)
-        stroke(side+" sole",[(x+dx-.20,-.34,.105),(x+dx,-.43,.09),(x+dx+.20,-.34,.105)],stitch,.012)
-    torso=sculpted_loft("One-piece tailored hoodie torso",(x,0,1.43),[(-.72,.34,.29,0),(-.64,.43,.32,0),(-.48,.49,.34,0),(-.28,.52,.36,0),(-.06,.55,.36,0),(.20,.59,.36,0),(.43,.55,.34,0),(.60,.39,.29,0),(.69,.25,.22,0)],hood,64)
-    # Continuous rounded hip/waist volume closes the visible gap above the trousers.
-    ball("Integrated hoodie hem",(x,.005,1.015),(.445,.305,.105),hood,56,36)
-    ball("Hood draped behind neck",(x,.18,1.94),(.39,.27,.34),hood)
-    ball("Neck",(x,-.02,2.03),(.19,.19,.23),skin)
-    # Hood opening, collar, pocket and seams
-    ball("Shadow inside hood",(x,-.285,1.96),(.205,.045,.075),dark)
-    ball("Kangaroo pocket",(x,-.346,1.34),(.31,.035,.16),hood)
-    stroke("Pocket seam",[(x-.29,-.35,1.43),(x-.25,-.38,1.22),(x+.25,-.38,1.22),(x+.29,-.35,1.43)],stitch,.009)
-    for side in (-1,1):
-        stroke("Hoodie natural fold",[(x+side*.10,-.33,1.72),(x+side*.20,-.36,1.55),(x+side*.29,-.32,1.43)],stitch,.008)
-    # Sleeves with separate pivot objects for a clear wave
-    shoulders=[]
+    existing_objects=set(bpy.data.objects)
+    skin,hood,hair,dark,white,iris,blush,stitch=M
+    x=-.58
+    # Legs: softly tapered sculpted forms, tucked under a continuous hoodie hem.
+    for side,dx in (("L",-.235),("R",.235)):
+        leg=sculpted_loft(side+" tailored trouser leg",(x+dx,.035,.66),
+            [(-.49,.125,.145,0),(-.40,.155,.17,0),(-.20,.17,.18,0),(.06,.175,.18,0),(.31,.16,.17,0),(.46,.145,.16,0)],hood,48)
+        ball(side+" handmade sneaker",(x+dx,-.16,.19),(.235,.34,.16),dark)
+        ball(side+" sneaker toe",(x+dx,-.385,.19),(.17,.16,.105),hood)
+        stroke(side+" sneaker welt",[(x+dx-.18,-.36,.095),(x+dx,-.43,.085),(x+dx+.18,-.36,.095)],stitch,.012)
+
+    # One fused torso/shoulder/upper-sleeve volume avoids the glued-on toy silhouette.
+    organic_metaball("Unified sculpted hoodie body",[
+        ((x,.015,1.39),.67,2.0),((x-.30,.02,1.62),.42,2.0),((x+.30,.02,1.62),.42,2.0),
+        ((x-.48,.00,1.56),.31,2.0),((x+.48,.00,1.56),.31,2.0),
+        ((x,-.005,1.04),.39,2.0)],hood,.028)
+    # Hood mass rises behind the neck; neck disappears naturally into collar.
+    organic_metaball("Draped hood and collar",[
+        ((x,.18,1.91),.38,2.0),((x-.19,.12,1.86),.25,2.0),((x+.19,.12,1.86),.25,2.0)],hood,.032)
+    ball("Neck",(x,-.01,2.02),(.17,.17,.22),skin)
+    ball("Hood opening shadow",(x,-.285,1.96),(.19,.035,.09),dark)
+    # Sleeves blend into shoulder, taper toward the wrists.
     for side in (-1,1):
         sx=x+side*.48
-        sh=ball("Blended hoodie shoulder",(sx,-.005,1.72),(.165,.205,.18),hood)
-        sleeve=sculpted_tube("Continuous tapered hoodie sleeve",(sx,-.015,1.72),(sx+side*.25,-.12,1.30),[(0,.19,.20),(.18,.18,.19),(.42,.16,.17),(.70,.145,.155),(.90,.13,.14),(1,.125,.135)],hood)
-        cuff=ball("Ribbed sleeve cuff",(sx+side*.245,-.12,1.285),(.145,.155,.12),dark)
-        hand=ball("Sculpted palm",(sx+side*.285,-.17,1.15),(.13,.12,.135),skin,40,28)
-        # Keep the wrist pieces in world space for this blocking pass. Parenting
-        # the sleeve mesh to its own pivot changed the visible mesh transform in
-        # Blender 5 and hid one arm behind the torso in the preview.
-        hand_parts=[hand]
-        hx=sx+side*.285
-        for finger_i, dz in enumerate((-.085,-.030,.030,.085)):
-            finger=ball("Hand finger %s %d"%(("L" if side<0 else "R"),finger_i+1),
-                        (hx+side*.085,-.205,1.15+dz),(.075,.052,.038),skin,24,16)
-            hand_parts.append(finger)
-        thumb=ball("Hand thumb %s"%("L" if side<0 else "R"),
-                   (hx+side*.015,-.265,1.08),(.075,.055,.065),skin,24,16)
-        hand_parts.append(thumb)
-        shoulders.append((sleeve,hand,side,sx))
-    # Face: broad cheeks, eye sockets, eyelids, nose, shaped smile
-    head=ball("Large sculpted head",(x,-.035,2.56),(.51,.405,.55),skin,72,48)
-    # No separate scalp cap: the cap previously rendered as a gray dome
-    # behind the dark curls. The dense individual curls below form the hairstyle.
-    for side in (-1,1):
-        ball("Ear",(x+side*.49,-.035,2.55),(.105,.12,.15),skin)
-        ball("Ear inset",(x+side*.515,-.145,2.55),(.045,.022,.075),blush)
-        ball("Cheek volume",(x+side*.28,-.335,2.39),(.19,.10,.15),skin)
-        ball("Cheek warmth",(x+side*.28,-.427,2.38),(.075,.012,.035),blush,24,16)
-        ex=x+side*.18
-        ball("Eye socket",(ex,-.386,2.65),(.135,.055,.155),skin)
-        ball("Eye white",(ex,-.43,2.65),(.091,.043,.115),white)
-        ball("Iris",(ex+side*.012,-.469,2.645),(.049,.023,.067),iris)
-        ball("Pupil",(ex+side*.012,-.488,2.645),(.026,.012,.043),dark)
-        ball("Eye sparkle",(ex-.014,-.501,2.68),(.016,.008,.019),white,20,12)
-        brow=ball("Sculpted thick eyebrow",(ex,-.423,2.85),(.15,.052,.045),hair,32,20); brow.rotation_euler[1]=side*.10
-    ball("Nose bridge",(x,-.43,2.53),(.075,.075,.12),skin)
-    ball("Rounded nose tip",(x,-.495,2.48),(.09,.075,.07),skin)
-    stroke("Smile upper",[(x-.12,-.447,2.31),(x,-.47,2.285),(x+.12,-.447,2.31)],dark,.014)
-    stroke("Smile lower",[(x-.065,-.455,2.275),(x,-.46,2.26),(x+.065,-.455,2.275)],blush,.009)
-    # Hand-formed curls define the full visible hairstyle.
-    curl_count=1100
-    golden_angle=math.pi*(3-math.sqrt(5))
-    for i in range(curl_count):
-        nz=1-2*(i+.5)/curl_count
-        if nz < -.12:
-            continue
-        radial=math.sqrt(max(0.0,1-nz*nz))
-        phi=i*golden_angle
-        cp,sp=math.cos(phi),math.sin(phi)
-        # Preserve a higher, irregular hairline over the face; let the curls
-        # descend farther around the temples and back of the skull.
-        if sp < -.35 and nz < .42:
-            continue
-        if abs(sp) <= .35 and nz < -.04:
-            continue
-        surface=Vector((x+cp*radial*.51,
-                        -.035+sp*radial*.405,
-                        2.56+nz*.55))
-        normal=Vector((cp*radial/.51,sp*radial/.405,nz/.55)).normalized()
-        r=random.uniform(.072,.094)
-        center=surface+normal*(r*.62)
-        curl=ball("Individually pinched hair curl",
-                  tuple(center),(r*1.12,r*.98,r*.92),hair,28,18)
-        curl.rotation_euler[1]=random.uniform(-.42,.42)
-    # A deliberately irregular fringe breaks the hairline into soft curls.
-    for i in range(21):
-        xx=x-.42+i*.042
-        zz=2.875+random.uniform(-.035,.035)
-        r=random.uniform(.052,.068)
-        ball("Front fringe curl",(xx,-.365,zz),(r,r*.82,r*1.12),hair,28,18)
-    # drawstrings
-    for side in (-1,1):
-        stroke("Hood drawstring",[(x+side*.10,-.37,1.98),(x+side*.12,-.39,1.78),(x+side*.13,-.39,1.69)],stitch,.012)
-    # Body breathing and arm wave; hand movement is visibly readable
-    # sculpted_loft vertices are already authored in world-space Z around
-    # the torso center (1.43). Animate only a small breathing OFFSET here;
-    # assigning 1.43 again translated the whole mesh upward and created the
-    # huge gray dome above the character's head.
-    for f,z_offset in ((1,0.0),(18,0.04),(36,0.0),(54,0.04),(72,0.0),(90,0.04),(108,0.0),(120,0.0)):
-        torso.location.z=z_offset; torso.keyframe_insert(data_path="location",frame=f)
-    # Both arms remain fully visible in the blocking preview. A dedicated
-    # armature-driven wave will be added after the silhouette is approved.
-    animate_rotation(head,[(1,(0,0,0)),(28,(0,0,.035)),(52,(0,0,-.035)),(78,(0,0,.02)),(120,(0,0,0))])
+        sculpted_tube(("Left" if side<0 else "Right")+" naturally bent hoodie sleeve",
+            (sx,-.005,1.63),(sx+side*.28,-.17,1.23),
+            [(0,.205,.205),(.16,.19,.19),(.38,.165,.17),(.62,.145,.15),(.84,.125,.13),(1,.115,.12)],hood,48)
+        ball("Soft ribbed cuff",(sx+side*.28,-.17,1.23),(.13,.14,.115),dark)
+        palm=organic_metaball(("Left" if side<0 else "Right")+" sculpted hand",[
+            ((sx+side*.31,-.19,1.10),.115,2.0),
+            ((sx+side*.36,-.20,1.055),.09,2.0)],skin,.025)
+        # Four individually shaped tapered fingers with rounded ends.
+        for j in range(4):
+            z=1.105+(j-1.5)*.047
+            xx=sx+side*(.405+j*.008)
+            sculpted_tube("Rounded clay finger", (xx,-.205,z),(xx+side*.035,-.22,z-.055),
+                [(0,.036,.032),(.42,.032,.03),(.82,.027,.027),(1,.018,.018)],skin,20)
+        sculpted_tube("Thumb", (sx+side*.32,-.27,1.075),(sx+side*.27,-.30,1.015),
+            [(0,.047,.04),(.55,.04,.035),(1,.025,.024)],skin,24)
 
+    # Tailored details sit on top of the cloth form instead of outlining every edge.
+    ball("Kangaroo pocket volume",(x,-.365,1.32),(.285,.045,.145),hood,56,36)
+    stroke("Kangaroo pocket seam",[(x-.27,-.39,1.42),(x-.23,-.405,1.22),(x+.23,-.405,1.22),(x+.27,-.39,1.42)],stitch,.008)
+    for side in (-1,1):
+        stroke("Hood drawstring",[(x+side*.095,-.32,1.94),(x+side*.11,-.37,1.72),(x+side*.12,-.38,1.59)],stitch,.012)
+        ball("Drawstring tip",(x+side*.12,-.38,1.57),(.025,.022,.035),stitch,20,12)
 
-    prototype_collection = bpy.data.collections.new("Prototype Character")
+    # A tapered jaw and cheek planes give the face a human silhouette.
+    head=sculpted_loft("Single tapered sculpted face",(x,-.045,2.55),[
+        (-.47,.22,.25,0),(-.39,.32,.30,0),(-.22,.405,.345,0),(.02,.445,.37,0),
+        (.25,.43,.36,0),(.43,.36,.31,0),(.53,.24,.22,0)],skin,72)
+    for side in (-1,1):
+        ball("Ear",(x+side*.425,-.04,2.54),(.09,.105,.135),skin)
+        ball("Ear inner clay",(x+side*.455,-.132,2.54),(.038,.018,.065),blush,24,16)
+        ball("Soft cheek",(x+side*.245,-.337,2.39),(.14,.075,.105),skin)
+        ball("Subtle cheek warmth",(x+side*.275,-.402,2.385),(.055,.009,.025),blush,24,16)
+        ex=x+side*.155
+        # Eyes are set into the face, not mounted as protruding white marbles.
+        ball("Upper eyelid",(ex,-.377,2.635),(.105,.032,.092),skin,36,24)
+        ball("Eye white",(ex,-.397,2.625),(.071,.025,.077),white,36,24)
+        ball("Iris",(ex+side*.008,-.419,2.62),(.038,.014,.048),iris,28,20)
+        ball("Pupil",(ex+side*.008,-.431,2.62),(.020,.009,.031),dark,24,16)
+        ball("Eye catchlight",(ex-.012,-.44,2.642),(.010,.006,.012),white,16,12)
+        brow=stroke("Expressive sculpted brow",[(ex-.095,-.389,2.755),(ex,-.414,2.78),(ex+.095,-.389,2.755)],hair,.022)
+    # Small bridge and nose follow the face plane.
+    sculpted_tube("Nose bridge",(x,-.36,2.61),(x,-.405,2.48),
+        [(0,.045,.04),(.55,.055,.05),(1,.065,.055)],skin,32)
+    ball("Nose tip",(x,-.414,2.475),(.068,.055,.052),skin,36,24)
+    stroke("Gentle clay smile",[(x-.095,-.395,2.315),(x,-.412,2.295),(x+.095,-.395,2.315)],dark,.010)
+
+    # Hair is a continuous cap with sculpted flowing locks, not hundreds of beads.
+    ball("Unified dark clay hair cap",(x,.005,2.91),(.465,.385,.34),hair,72,48)
+    # Curved raised locks follow the skull and form a natural irregular fringe.
+    for i in range(34):
+        t=i/33
+        xx=x-.405+t*.81
+        zbase=3.015+0.055*math.sin(t*math.pi)+random.uniform(-.025,.025)
+        ybase=-.315+0.045*abs(2*t-1)
+        pts=[(xx-.055,ybase-.015,zbase-.055),(xx-.025,ybase-.075,zbase+.035),
+             (xx+.025,ybase-.065,zbase+.085),(xx+.065,ybase-.018,zbase+.025)]
+        stroke("Hand-formed wavy fringe lock",pts,hair,random.uniform(.034,.047))
+    # Side curls wrap around the temples and rear silhouette.
+    for side in (-1,1):
+        for j in range(8):
+            z=2.70+j*.055
+            xx=x+side*(.405+random.uniform(-.015,.015))
+            pts=[(xx,-.20,z),(xx+side*.055,-.265,z+.035),(xx+side*.075,-.20,z+.085),(xx+side*.025,-.13,z+.11)]
+            stroke("Sculpted temple curl",pts,hair,random.uniform(.035,.048))
+    # A few broad top locks add sculpted volume without a pebble texture.
+    for i in range(11):
+        xx=x-.34+i*.068
+        z=3.12+random.uniform(-.025,.035)
+        stroke("Raised crown clay lock",[(xx,.00,z-.08),(xx-.035,-.12,z+.025),(xx+.025,-.18,z+.07),(xx+.065,-.10,z+.11)],hair,.043)
+
+    # Companion cat is built into the same visual world and remains a separate reusable subject.
+    cx=1.05
+    organic_metaball("Plump orange tabby body",[
+        ((cx,.12,.73),.36,2.0),((cx-.18,.09,.72),.29,2.0),((cx+.18,.09,.72),.29,2.0)],clay("Orange tabby clay",(.78,.255,.055),.97,.07),.03)
+    cat_orange=bpy.data.materials["Orange tabby clay"]
+    cat_cream=clay("Warm cream muzzle",(.91,.70,.48),.96,.04)
+    cat_stripe=clay("Burnt orange stripes",(.30,.075,.025),.96,.03)
+    cat_pink=clay("Cat nose pink",(.62,.20,.18),.9,.02)
+    organic_metaball("Rounded tabby head",[
+        ((cx,-.12,1.13),.285,2.0),((cx-.10,-.13,1.12),.20,2.0),((cx+.10,-.13,1.12),.20,2.0)],cat_orange,.028)
+    for side in (-1,1):
+        ear=organic_metaball("Soft triangular cat ear",[
+            ((cx+side*.19,-.12,1.31),.15,2.0),((cx+side*.21,-.12,1.43),.09,2.0)],cat_orange,.025)
+        ball("Cat inner ear",(cx+side*.21,-.245,1.37),(.045,.018,.075),cat_pink,24,16)
+        ball("Cat eye",(cx+side*.105,-.386,1.16),(.043,.018,.025),dark,24,16)
+        ball("Cat muzzle",(cx+side*.055,-.39,1.045),(.075,.035,.055),cat_cream,28,20)
+    ball("Cat nose",(cx,-.425,1.07),(.028,.018,.022),cat_pink,20,12)
+    for j in range(5):
+        xx=cx-.16+j*.08
+        stroke("Tabby forehead marking",[(xx,-.35,1.32),(xx+.018,-.38,1.25)],cat_stripe,.012)
+    for side in (-1,1):
+        for j in range(3):
+            z=.66+j*.085
+            stroke("Tabby flank marking",[(cx+side*.23,-.12,z),(cx+side*.32,-.08,z+.05)],cat_stripe,.016)
+    stroke("Curled tabby tail",[(cx+.25,.18,.70),(cx+.48,.18,.82),(cx+.53,.12,1.02),(cx+.42,.04,1.10)],cat_orange,.055)
+
+    # Gentle breathing and head movement for the blocking animation.
+    torso=bpy.data.objects.get("Unified sculpted hoodie body")
+    for frame,offset in ((1,0),(18,.025),(36,0),(54,.025),(72,0),(90,.025),(108,0),(120,0)):
+        torso.location.z=offset; torso.keyframe_insert(data_path="location",frame=frame)
+    animate_rotation(head,[(1,(0,0,0)),(28,(0,0,.025)),(52,(0,0,-.025)),(78,(0,0,.015)),(120,(0,0,0))])
+
+    prototype_collection=bpy.data.collections.new("Prototype Character")
     bpy.context.scene.collection.children.link(prototype_collection)
-    for obj in set(bpy.data.objects) - existing_objects:
-        for old_collection in list(obj.users_collection):
-            old_collection.objects.unlink(obj)
+    for obj in set(bpy.data.objects)-existing_objects:
+        for old in list(obj.users_collection): old.objects.unlink(obj)
         prototype_collection.objects.link(obj)
-
-
 
 def auto_rig_imported_character(imported, asset_id):
     """Build a local FK armature for an unrigged character mesh.
