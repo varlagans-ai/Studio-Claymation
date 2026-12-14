@@ -25,6 +25,52 @@ def ball(name, loc, scale, mat, seg=48, rings=32):
     sub=o.modifiers.new("Soft sculpt finish","SUBSURF"); sub.levels=1
     return o
 
+def sculpted_loft(name, center, rings, mat, sides=48):
+    """Organic vertical clay form from elliptical sculpt cross-sections.
+    Each ring is (z_offset, radius_x, radius_y, y_offset)."""
+    verts=[]; faces=[]
+    for z,rx,ry,dy in rings:
+        for i in range(sides):
+            a=math.tau*i/sides
+            verts.append((center[0]+math.cos(a)*rx,center[1]+dy+math.sin(a)*ry,center[2]+z))
+    for j in range(len(rings)-1):
+        for i in range(sides):
+            a=j*sides+i; b=j*sides+(i+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    faces.append(tuple(range(sides-1,-1,-1)))
+    start=(len(rings)-1)*sides
+    faces.append(tuple(start+i for i in range(sides)))
+    mesh=bpy.data.meshes.new(name+" sculpt mesh"); mesh.from_pydata(verts,[],faces); mesh.materials.append(mat)
+    obj=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(obj)
+    for p in mesh.polygons: p.use_smooth=True
+    sub=obj.modifiers.new("Sculpted surface smoothing","SUBSURF"); sub.levels=2
+    return obj
+
+def sculpted_tube(name, a, b, profile, mat, sides=40):
+    """Curved tapered tube; profile entries are (t, radius, depth_radius)."""
+    a=Vector(a); b=Vector(b); axis=(b-a).normalized()
+    ref=Vector((0,1,0))
+    if abs(axis.dot(ref))>.94: ref=Vector((1,0,0))
+    u=axis.cross(ref).normalized(); v=axis.cross(u).normalized()
+    verts=[]; faces=[]
+    for t,r,depth in profile:
+        c=a.lerp(b,t)
+        for i in range(sides):
+            ang=math.tau*i/sides
+            p=c+u*(math.cos(ang)*r)+v*(math.sin(ang)*depth)
+            verts.append(tuple(p))
+    for j in range(len(profile)-1):
+        for i in range(sides):
+            q=j*sides+i; qn=j*sides+(i+1)%sides
+            faces.append((q,qn,qn+sides,q+sides))
+    faces.append(tuple(range(sides-1,-1,-1)))
+    st=(len(profile)-1)*sides; faces.append(tuple(st+i for i in range(sides)))
+    mesh=bpy.data.meshes.new(name+" sculpt mesh"); mesh.from_pydata(verts,[],faces); mesh.materials.append(mat)
+    obj=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(obj)
+    for p in mesh.polygons: p.use_smooth=True
+    sub=obj.modifiers.new("Soft sculpt finish","SUBSURF"); sub.levels=2
+    return obj
+
 def capsule(name,a,b,r,mat,r2=None):
     a=Vector(a); b=Vector(b); d=b-a
     bpy.ops.mesh.primitive_cone_add(vertices=40,radius1=r,radius2=(r if r2 is None else r2),depth=d.length,location=(a+b)/2)
@@ -52,11 +98,11 @@ def man(M):
     skin,hood,hair,dark,white,iris,blush,stitch=M; x=-.72
     # compact stylized human proportions: oversized sculpted head, shaped hoodie, short legs
     for side,dx in (("L",-.23),("R",.23)):
-        ball(side+" trouser leg",(x+dx,.02,.72),(.205,.235,.49),hood)
+        sculpted_loft(side+" sculpted trouser leg",(x+dx,.02,.72),[(-.50,.13,.15,0),(-.40,.17,.19,0),(-.20,.19,.20,0),(.05,.20,.21,0),(.32,.18,.19,0),(.49,.17,.18,0)],hood)
         ball(side+" shoe",(x+dx,-.13,.19),(.255,.36,.17),dark)
         ball(side+" shoe toe",(x+dx,-.36,.19),(.17,.17,.105),hood)
         stroke(side+" sole",[(x+dx-.20,-.34,.105),(x+dx,-.43,.09),(x+dx+.20,-.34,.105)],stitch,.012)
-    torso=ball("Tailored hoodie torso",(x,0,1.43),(.57,.36,.69),hood,64,40)
+    torso=sculpted_loft("Tailored sculpted hoodie torso",(x,0,1.43),[(-.68,.32,.27,0),(-.58,.43,.31,0),(-.34,.49,.34,0),(-.08,.53,.35,0),(.20,.59,.36,0),(.43,.55,.34,0),(.60,.39,.29,0),(.69,.25,.22,0)],hood,64)
     ball("Hood draped behind neck",(x,.18,1.94),(.43,.29,.38),hood)
     ball("Neck",(x,-.02,2.03),(.19,.19,.23),skin)
     # Hood opening, collar, pocket and seams
@@ -70,13 +116,11 @@ def man(M):
     for side in (-1,1):
         sx=x+side*.48
         sh=ball("Rounded hoodie shoulder",(sx,0,1.76),(.24,.28,.25),hood)
-        sleeve=capsule("Padded hoodie sleeve",(sx,0,1.78),(sx+side*.22,-.12,1.30),.19,hood,.145)
+        sleeve=sculpted_tube("Sculpted padded hoodie sleeve",(sx,0,1.78),(sx+side*.22,-.12,1.30),[(0,.20,.22),(.18,.19,.20),(.42,.17,.18),(.70,.15,.16),(.90,.135,.145),(1,.13,.14)],hood)
         sleeve.rotation_mode="XYZ"
         cuff=ball("Ribbed sleeve cuff",(sx+side*.22,-.12,1.29),(.15,.16,.12),dark)
-        hand=ball("Hand",(sx+side*.23,-.16,1.15),(.14,.13,.15),skin)
-        for j in range(4):
-            fx=sx+side*.23+(j-1.5)*.055
-            capsule("Clay finger",(fx,-.23,1.12),(fx+side*.012,-.24,1.04),.027,skin,.022)
+        hand=ball("Sculpted mitten hand",(sx+side*.23,-.16,1.15),(.145,.13,.17),skin,40,28)
+        # Keep the hand as one connected sculpted mitten; no detached bead-like fingers.
         shoulders.append((sleeve,hand,side,sx))
     # Face: broad cheeks, eye sockets, eyelids, nose, shaped smile
     head=ball("Large sculpted head",(x,-.035,2.56),(.51,.405,.55),skin,72,48)
