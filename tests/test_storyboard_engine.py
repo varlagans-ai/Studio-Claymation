@@ -132,6 +132,25 @@ class ModelAssetPipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(ModelAssetError, "does not exist"):
                 resolve_storyboard_models(self.story, root)
 
+    def test_normalizes_transform_defaults_and_custom_values(self):
+        refs = collect_model_references(self.story)
+        self.assertEqual(refs[0]["transform"]["location"], [0.0, 0.0, 0.0])
+        self.story["shots"][0]["characters"][0]["transform"] = {
+            "location": [1, 2, 3], "rotation_degrees": [0, 90, 0], "scale": [2, 2, 2]
+        }
+        refs = collect_model_references(self.story)
+        self.assertEqual(refs[0]["transform"]["rotation_degrees"], [0.0, 90.0, 0.0])
+
+    def test_rejects_invalid_transform_dimensions(self):
+        self.story["shots"][0]["characters"][0]["transform"] = {"location": [1, 2]}
+        with self.assertRaisesRegex(ModelAssetError, "3 numbers"):
+            collect_model_references(self.story)
+
+    def test_rejects_conflicting_transforms_for_reused_id(self):
+        self.story["shots"][1]["characters"][0]["transform"] = {"location": [1, 0, 0]}
+        with self.assertRaisesRegex(ModelAssetError, "conflicting transforms"):
+            collect_model_references(self.story)
+
 
 if __name__ == "__main__":
     unittest.main()
