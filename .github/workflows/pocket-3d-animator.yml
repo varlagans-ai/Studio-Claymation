@@ -6,6 +6,9 @@ on:
       - 'android-3d-studio/**'
       - '.github/workflows/pocket-3d-animator.yml'
   workflow_dispatch:
+concurrency:
+  group: pocket-3d-animator-web-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
