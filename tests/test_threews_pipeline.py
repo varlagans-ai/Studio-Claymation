@@ -25,13 +25,22 @@ class ThreeWSMCPTests(unittest.TestCase):
     def test_collects_pending_job(self):
         with patch.object(threews_mcp, "call_tool", side_effect=[
             {"status": "pending", "jobId": "job-1"},
-            {"status": "done", "glbUrl": "https://three.ws/model.glb"},
+            {"status": "done", "glb_url": "https://three.ws/model.glb"},
         ]) as call:
             result = threews_mcp.collect_job(
                 {"status": "pending", "jobId": "job-1"}, "test-key", poll_interval=0
             )
         self.assertEqual(result["status"], "done")
-        self.assertEqual(call.call_args.args[0], "check_job")
+        self.assertEqual(call.call_args.args[0], "get_job")
+
+    def test_reports_failed_job_reason(self):
+        with patch.object(threews_mcp, "call_tool", return_value={
+            "status": "failed", "reason": "invalid humanoid mesh"
+        }):
+            with self.assertRaisesRegex(threews_mcp.ThreeWSMCPError, "invalid humanoid mesh"):
+                threews_mcp.collect_job(
+                    {"status": "pending", "job_id": "job-2"}, "test-key"
+                )
 
 
 class ThreeWSRigTests(unittest.TestCase):
