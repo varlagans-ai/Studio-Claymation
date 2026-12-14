@@ -176,9 +176,20 @@ def man(M):
         for si in range(cap_sides):
             a=ri*cap_sides+si
             b=ri*cap_sides+(si+1)%cap_sides
-            cap_faces.append((a,b,b+cap_sides,a+cap_sides))
+            # Winding must face outward. The previous order pointed inward,
+            # making the solidified scalp shell shade incorrectly and exposing
+            # the gray skin dome beneath it in the render.
+            cap_faces.append((a,a+cap_sides,b+cap_sides,b))
     cap_mesh=bpy.data.meshes.new("Upper scalp shell mesh")
     cap_mesh.from_pydata(cap_verts,[],cap_faces)
+    cap_mesh.update()
+    # Explicitly recalculate outward normals before adding shell thickness.
+    bm = bmesh.new()
+    bm.from_mesh(cap_mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(cap_mesh)
+    bm.free()
+    cap_mesh.update()
     cap_mesh.materials.append(hair)
     for poly in cap_mesh.polygons:
         poly.material_index=0
