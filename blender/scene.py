@@ -139,7 +139,7 @@ def man(M):
         stroke(side+" sole",[(x+dx-.20,-.34,.105),(x+dx,-.43,.09),(x+dx+.20,-.34,.105)],stitch,.012)
     torso=sculpted_loft("One-piece tailored hoodie torso",(x,0,1.43),[(-.72,.34,.29,0),(-.64,.43,.32,0),(-.48,.49,.34,0),(-.28,.52,.36,0),(-.06,.55,.36,0),(.20,.59,.36,0),(.43,.55,.34,0),(.60,.39,.29,0),(.69,.25,.22,0)],hood,64)
     # Continuous rounded hip/waist volume closes the visible gap above the trousers.
-    ball("Integrated hoodie hem",(x,.005,.91),(.49,.325,.22),hood,56,36)
+    ball("Integrated hoodie hem",(x,.005,1.015),(.445,.305,.105),hood,56,36)
     ball("Hood draped behind neck",(x,.18,1.94),(.39,.27,.34),hood)
     ball("Neck",(x,-.02,2.03),(.19,.19,.23),skin)
     # Hood opening, collar, pocket and seams
@@ -444,6 +444,15 @@ def main():
     stone=clay("Stone pavers",(.36,.30,.24),.98,.01)
     environment((wall,trim,wood,glass,pot,leaf,ground,stone))
     man((skin,hoodie,hair,dark,white,iris,blush,stitch))
+    # Diagnostic inventory for the unexplained smooth shape above the hairline.
+    for candidate in bpy.context.scene.objects:
+        if candidate.type not in {"LIGHT", "CAMERA"}:
+            loc=tuple(round(float(v),3) for v in candidate.location)
+            dims=tuple(round(float(v),3) for v in candidate.dimensions)
+            if 2.75 <= candidate.location.z <= 4.0 and abs(candidate.location.x + .72) < 1.25:
+                mats=[slot.material.name if slot.material else None for slot in candidate.material_slots]
+                print("HEAD_OBJECT_DIAG", candidate.name, candidate.type, "loc", loc,
+                      "dims", dims, "materials", mats)
     world=bpy.data.worlds.new("Warm cinematic world"); bpy.context.scene.world=world; world.use_nodes=True
     world.node_tree.nodes["Background"].inputs["Color"].default_value=(.20,.15,.11,1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value=.28
