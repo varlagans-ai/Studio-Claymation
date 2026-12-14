@@ -3,20 +3,49 @@ from mathutils import Vector
 
 # Studio Claymation: first procedural portrait scene.
 def mat(name, color, texture=True):
+    """Handmade clay / fabric shader with layered, tactile surface detail."""
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*color, 1)
     m.use_nodes = True
-    bs = m.node_tree.nodes.get("Principled BSDF")
+    nodes = m.node_tree.nodes
+    links = m.node_tree.links
+    bs = nodes.get("Principled BSDF")
     bs.inputs["Base Color"].default_value = (*color, 1)
-    bs.inputs["Roughness"].default_value = 0.82
+    bs.inputs["Roughness"].default_value = 0.9
+
+    # Clay should look matte and softly imperfect, never like shiny plastic.
+    if "Specular IOR Level" in bs.inputs:
+        bs.inputs["Specular IOR Level"].default_value = 0.22
+    if "Subsurface Weight" in bs.inputs and ("skin" in name.lower()):
+        bs.inputs["Subsurface Weight"].default_value = 0.055
+        bs.inputs["Subsurface Radius"].default_value = (1.0, 0.42, 0.24)
+
     if texture:
-        noise = m.node_tree.nodes.new("ShaderNodeTexNoise")
-        noise.inputs["Scale"].default_value = 42
-        bump = m.node_tree.nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = 0.13
-        bump.inputs["Distance"].default_value = 0.025
-        m.node_tree.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-        m.node_tree.links.new(bump.outputs["Normal"], bs.inputs["Normal"])
+        # Broad, subtle color variation gives the clay a handmade appearance.
+        broad = nodes.new("ShaderNodeTexNoise")
+        broad.inputs["Scale"].default_value = 7.0
+        broad.inputs["Detail"].default_value = 3.0
+        broad.inputs["Roughness"].default_value = 0.72
+        ramp = nodes.new("ShaderNodeValToRGB")
+        low = tuple(max(0.0, c * 0.82) for c in color) + (1,)
+        high = tuple(min(1.0, c * 1.12 + 0.008) for c in color) + (1,)
+        ramp.color_ramp.elements[0].position = 0.18
+        ramp.color_ramp.elements[0].color = low
+        ramp.color_ramp.elements[1].position = 0.82
+        ramp.color_ramp.elements[1].color = high
+        links.new(broad.outputs["Fac"], ramp.inputs["Fac"])
+        links.new(ramp.outputs["Color"], bs.inputs["Base Color"])
+
+        # Fine pores / tiny sculpting marks. Keep the bump restrained.
+        fine = nodes.new("ShaderNodeTexNoise")
+        fine.inputs["Scale"].default_value = 58.0
+        fine.inputs["Detail"].default_value = 2.5
+        fine.inputs["Roughness"].default_value = 0.78
+        bump = nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.19
+        bump.inputs["Distance"].default_value = 0.014
+        links.new(fine.outputs["Fac"], bump.inputs["Height"])
+        links.new(bump.outputs["Normal"], bs.inputs["Normal"])
     return m
 
 def ball(name, loc, scale, material):
