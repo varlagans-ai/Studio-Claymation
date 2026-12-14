@@ -180,21 +180,30 @@ def man(M):
     # A continuous dark-clay scalp shell is the foundation of the hairstyle.
     # Individual curls alone leave gaps that expose the smooth scalp as a gray dome.
     cap_verts=[]; cap_faces=[]
-    cap_steps=18; cap_sides=96; theta_max=1.92
+    cap_steps=24; cap_sides=128; theta_max=1.88
+    # Keep vertices local to the object origin so diagnostics and transforms
+    # report the scalp correctly. The shell is slightly inset beneath curls.
     for row in range(cap_steps+1):
         theta=theta_max*row/cap_steps
         for col in range(cap_sides):
             phi=math.tau*col/cap_sides
-            cap_verts.append((x+math.sin(theta)*math.cos(phi)*.526,
-                              -.035+math.sin(theta)*math.sin(phi)*.422,
-                              2.56+math.cos(theta)*.568))
+            cap_verts.append((math.sin(theta)*math.cos(phi)*.505,
+                              math.sin(theta)*math.sin(phi)*.397,
+                              math.cos(theta)*.535))
     for row in range(cap_steps):
         for col in range(cap_sides):
             a=row*cap_sides+col; b=row*cap_sides+(col+1)%cap_sides
-            cap_faces.append((a,b,b+cap_sides,a+cap_sides))
+            # Reverse winding: the previous shell normals faced inward,
+            # producing a flat grey-looking dome under the studio lights.
+            cap_faces.append((a,a+cap_sides,b+cap_sides,b))
     cap_mesh=bpy.data.meshes.new("Continuous sculpted scalp shell mesh")
-    cap_mesh.from_pydata(cap_verts,[],cap_faces); cap_mesh.materials.append(hair)
+    cap_mesh.from_pydata(cap_verts,[],cap_faces)
+    bm=bmesh.new(); bm.from_mesh(cap_mesh)
+    bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
+    bm.to_mesh(cap_mesh); bm.free()
+    cap_mesh.materials.append(hair)
     cap=bpy.data.objects.new("Continuous dark clay hair foundation",cap_mesh)
+    cap.location=(x,-.035,2.56)
     bpy.context.collection.objects.link(cap)
     for poly in cap_mesh.polygons: poly.use_smooth=True
     cap_sub=cap.modifiers.new("Soft molded scalp surface","SUBSURF"); cap_sub.levels=2
