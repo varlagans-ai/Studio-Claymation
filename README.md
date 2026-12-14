@@ -70,19 +70,11 @@ A free three.ws account and API key (or OAuth connection) are required for gener
 After generating a model, reference its repository-relative path from the matching storyboard character/prop using `model_path`. The existing Blender importer then loads it. A generated humanoid remains static until a separate rigging/animation stage is implemented.
 
 
-### Optional free humanoid auto-rig
+### Local free auto-rig
 
-A static humanoid GLB can be sent through the free three.ws Studio `rig_mesh` tool:
+A generated or supplied static character GLB does not need a separate cloud auto-rig service. During Blender import, unrigged character meshes are measured, classified by body shape, fitted with a generic FK skeleton, and skinned locally using the vendored Blender character pipeline. Existing armatures and their mesh-parent relationships are preserved. The pipeline reports bone count, weighting method, and unweighted vertices; a failed rig check stops the character import instead of silently producing an unanimated asset.
 
-```bash
-export THREE_WS_API_KEY="your-free-account-api-key"
-python3 tools/threews_rig.py \
-  --glb-url "https://three.ws/cdn/source-character.glb" \
-  --output assets/generated/character_rigged.glb
-```
-
-The rig client uses the `/api/mcp-studio` JSON-RPC endpoint with the same free-account API key (`THREE_WS_API_KEY`) and downloads the returned rigged GLB. The input must be a reachable HTTPS GLB containing a roughly humanoid figure (head, torso, two arms and two legs). This operation adds a skeleton and skin weights; it does not create acting, facial performance, or motion by itself. The resulting file can be imported through the existing storyboard `model_path` support. Validate the rig and inspect the mesh before using it in a production render.
-
+This local stage does not create acting by itself. Storyboard actions still need to be mapped to compatible animation clips or generated motion before a full MP4 can pass the production gate.
 
 ## Production-readiness gate
 
