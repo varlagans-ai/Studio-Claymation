@@ -161,6 +161,20 @@ def man(M):
         shoulders.append((sleeve,hand,side,sx))
     # Face: broad cheeks, eye sockets, eyelids, nose, shaped smile
     head=ball("Large sculpted head",(x,-.035,2.56),(.51,.405,.55),skin,72,48)
+    # Dark clay cap hides exposed skin between curls, but stops above the forehead.
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=40, location=(x,-.035,2.56))
+    hair_cap=bpy.context.object
+    hair_cap.name="Dark clay hair cap under curls"
+    hair_cap.scale=(.522,.417,.562)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bm=bmesh.new()
+    bm.from_mesh(hair_cap.data)
+    bmesh.ops.delete(bm, geom=[face for face in bm.faces if face.calc_center_median().z < .47], context="FACES")
+    bm.to_mesh(hair_cap.data)
+    bm.free()
+    hair_cap.data.materials.append(hair)
+    cap_solid=hair_cap.modifiers.new("Soft clay cap thickness","SOLIDIFY")
+    cap_solid.thickness=.018
     for side in (-1,1):
         ball("Ear",(x+side*.49,-.035,2.55),(.105,.12,.15),skin)
         ball("Ear inset",(x+side*.515,-.145,2.55),(.045,.022,.075),blush)
@@ -178,7 +192,7 @@ def man(M):
     stroke("Smile upper",[(x-.12,-.447,2.31),(x,-.47,2.285),(x+.12,-.447,2.31)],dark,.014)
     stroke("Smile lower",[(x-.065,-.455,2.275),(x,-.46,2.26),(x+.065,-.455,2.275)],blush,.009)
     # Hand-formed curls define the full visible hairstyle.
-    curl_count=760
+    curl_count=1100
     golden_angle=math.pi*(3-math.sqrt(5))
     for i in range(curl_count):
         nz=1-2*(i+.5)/curl_count
@@ -197,7 +211,7 @@ def man(M):
                         -.035+sp*radial*.405,
                         2.56+nz*.55))
         normal=Vector((cp*radial/.51,sp*radial/.405,nz/.55)).normalized()
-        r=random.uniform(.064,.086)
+        r=random.uniform(.072,.094)
         center=surface+normal*(r*.62)
         curl=ball("Individually pinched hair curl",
                   tuple(center),(r*1.12,r*.98,r*.92),hair,28,18)
