@@ -47,7 +47,8 @@ storyboard = {
                 "scale": [2, 2, 2]
             }
         }],
-        "props": []
+        "props": [],
+        "actions": [{"character_id": "smoke_character", "animation_clip": "Walk"}]
     }]
 }
 timeline = {
