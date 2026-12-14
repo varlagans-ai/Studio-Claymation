@@ -126,7 +126,11 @@ def main():
         scene.render.engine = "BLENDER_EEVEE"
     else:
         raise RuntimeError(f"No supported Eevee engine found. Available: {sorted(available_engines)}")
-    scene.render.resolution_x=720; scene.render.resolution_y=1280; scene.render.resolution_percentage=100
+    # Cloud runner is CPU-rendering Eevee; use a lighter portrait render preset.
+    # Keep exact 9:16 framing while reducing pixels and temporal samples.
+    scene.render.resolution_x=450; scene.render.resolution_y=800; scene.render.resolution_percentage=100
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 8
     scene.render.fps=24
     # Render an image sequence; Blender 5 removed the legacy FFMPEG output enum.
     scene.render.image_settings.file_format="PNG"
