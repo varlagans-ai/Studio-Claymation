@@ -2,7 +2,7 @@ name: Render Claymation
 
 on:
   push:
-    branches: [main]
+    branches: [main, rebuild-organic-claymation]
   workflow_dispatch:
     inputs:
       mode:
@@ -37,13 +37,15 @@ jobs:
           STUDIO_PREVIEW: "1"
         run: |
           mkdir -p output
-          blender --background --factory-startup --python blender/scene.py
+          blender --background --factory-startup --python blender/scene_v3.py
           test -s output/preview.png
       - name: Render full animation
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
+        env:
+          STUDIO_PREVIEW: "0"
         run: |
           mkdir -p output
-          blender --background --factory-startup --python blender/scene.py
+          blender --background --factory-startup --python blender/scene_v3.py
           ffmpeg -y -framerate 24 -i output/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart output/studio_claymation.mp4
           test -s output/studio_claymation.mp4
       - name: Upload preview
