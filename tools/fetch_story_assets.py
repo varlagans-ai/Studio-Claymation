@@ -1,43 +1,74 @@
 #!/usr/bin/env python3
-"""Fetch pinned, openly licensed starter assets for Studio Claymation CI."""
-import json, pathlib, urllib.request, urllib.parse
+"""Fetch pinned, openly licensed starter assets without GitHub API directory listings."""
+import json
+import pathlib
+import urllib.parse
+import urllib.request
+
 ROOT = pathlib.Path("assets/library")
 ROOT.mkdir(parents=True, exist_ok=True)
 HEADERS = {"User-Agent": "Studio-Claymation-Asset-Bootstrap"}
+
 def get(url):
     req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=60) as r: return r.read()
+    with urllib.request.urlopen(req, timeout=60) as response:
+        return response.read()
+
+def raw_url(owner, repo, branch, path):
+    return "https://raw.githubusercontent.com/%s/%s/%s/%s" % (
+        owner, repo, branch, urllib.parse.quote(path, safe="/")
+    )
+
 def save(url, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     data = get(url)
-    if not data: raise RuntimeError("Empty download: " + url)
+    if not data:
+        raise RuntimeError("Empty download: " + url)
     path.write_bytes(data)
     print("Downloaded %s (%d bytes)" % (path, len(data)))
-base = "https://api.github.com/repos/NafisRayan/Animate-Rigged-Humanoid-No-Blender/contents/"
-folder = "Universal Base Characters[Standard]/Universal Base Characters[Standard]/Base Characters/Godot - UE"
-listing = json.loads(get(base + urllib.parse.quote(folder, safe="/") + "?ref=main"))
-male = next(x for x in listing if x["name"] == "Superhero_Male_FullBody.gltf")
-male_json = json.loads(get(male["download_url"]))
-save(male["download_url"], ROOT / "human" / male["name"])
-for item in male_json.get("buffers", []) + male_json.get("images", []):
+
+human_owner = "NafisRayan"
+human_repo = "Animate-Rigged-Humanoid-No-Blender"
+human_branch = "main"
+human_folder = "Universal Base Characters[Standard]/Universal Base Characters[Standard]/Base Characters/Godot - UE"
+gltf_name = "Superhero_Male_FullBody.gltf"
+gltf_path = human_folder + "/" + gltf_name
+gltf_url = raw_url(human_owner, human_repo, human_branch, gltf_path)
+gltf_bytes = get(gltf_url)
+if not gltf_bytes:
+    raise RuntimeError("Empty human glTF: " + gltf_url)
+(ROOT / "human" / gltf_name).parent.mkdir(parents=True, exist_ok=True)
+(ROOT / "human" / gltf_name).write_bytes(gltf_bytes)
+print("Downloaded %s (%d bytes)" % (ROOT / "human" / gltf_name, len(gltf_bytes)))
+gltf = json.loads(gltf_bytes.decode("utf-8"))
+
+for item in gltf.get("buffers", []) + gltf.get("images", []):
     uri = item.get("uri")
-    if not uri or uri.startswith("data:"): continue
-    filename = pathlib.PurePosixPath(uri).name
-    asset = next((x for x in listing if x["name"] == filename), None)
-    # Quaternius glTF references some textures as *_png.png although the file is *.png.
-    if asset is None and "_png." in filename:
+    if not uri or uri.startswith("data:"):
+        continue
+    filename = pathlib.PurePosixPath(urllib.parse.unquote(uri)).name
+    source_path = human_folder + "/" + urllib.parse.unquote(uri)
+    url = raw_url(human_owner, human_repo, human_branch, source_path)
+    try:
+        save(url, ROOT / "human" / filename)
+    except Exception:
+        # Some mirrored glTFs retain a _png suffix that is absent from the source filename.
+        if "_png." not in filename:
+            raise
         corrected = filename.replace("_png.", ".")
-        asset = next((x for x in listing if x["name"] == corrected), None)
-    if asset is None: raise RuntimeError("Missing referenced human asset: " + uri)
-    save(asset["download_url"], ROOT / "human" / filename)
+        corrected_path = human_folder + "/" + str(pathlib.PurePosixPath(urllib.parse.unquote(uri)).with_name(corrected))
+        save(raw_url(human_owner, human_repo, human_branch, corrected_path), ROOT / "human" / filename)
+
 save("https://raw.githubusercontent.com/Vuena/free-low-poly-animals-cc0/main/GLB/animal_cat.glb",
      ROOT / "cat" / "animal_cat.glb")
 save("https://raw.githubusercontent.com/Vuena/free-low-poly-animals-cc0/main/LICENSE",
      ROOT / "cat" / "LICENSE")
+
 (ROOT / "ASSET_SOURCES.md").write_text(
     "# Asset sources and licenses\n\n"
     "- Human base: Quaternius Universal Base Characters, CC0 1.0. Original pack: https://quaternius.com/packs/universalbasecharacters ; glTF mirror: https://github.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender\n"
     "- Cat: Vuena free-low-poly-animals-cc0, CC0 1.0. Source: https://github.com/Vuena/free-low-poly-animals-cc0\n\n"
     "These are starter assets, not the final clay character designs. Check source licenses again before distributing a release.\n",
-    encoding="utf-8")
+    encoding="utf-8",
+)
 print("Asset bootstrap complete.")
