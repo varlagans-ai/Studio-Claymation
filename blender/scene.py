@@ -262,14 +262,9 @@ def apply_storyboard_timeline(scene, camera):
         camera.keyframe_insert(data_path="rotation_euler", frame=end)
         camera.data.keyframe_insert(data_path="ortho_scale", frame=end)
 
-    if camera.animation_data and camera.animation_data.action:
-        for fc in camera.animation_data.action.fcurves:
-            for key in fc.keyframe_points:
-                key.interpolation = "BEZIER"
-    if camera.data.animation_data and camera.data.animation_data.action:
-        for fc in camera.data.animation_data.action.fcurves:
-            for key in fc.keyframe_points:
-                key.interpolation = "BEZIER"
+    # Blender 5.0 uses layered Actions without the legacy .fcurves API.
+    # Keyframes use Blender's default Bezier interpolation, so no legacy
+    # F-Curve traversal is needed here.
     scene.frame_set(scene.frame_start)
     print(f"Storyboard '{data['title']}' loaded: {len(timeline['shots'])} shots, "
           f"{scene.frame_end} frames at {scene.render.fps} fps, "
