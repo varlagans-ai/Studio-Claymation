@@ -671,9 +671,9 @@ def main():
             ],
         })
     os.makedirs("output", exist_ok=True)
-    torso_obj = bpy.data.objects.get("One-piece tailored hoodie torso")
+    torso_obj = bpy.data.objects.get("Unified sculpted hoodie body")
     if torso_obj is None:
-        raise RuntimeError("Expected hoodie torso mesh was not created")
+        raise RuntimeError("Expected unified hoodie body mesh was not created")
     torso_corners = [torso_obj.matrix_world @ Vector(corner) for corner in torso_obj.bound_box]
     torso_top = max(v.z for v in torso_corners)
     if torso_top > 2.30:
@@ -691,7 +691,7 @@ def main():
         ("Face fill",(0,-4,2.2),115,3.2,(1.0,.92,.82),(0,0,1.8))]:
         bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object; l.name=name; l.data.energy=power; l.data.shape="DISK"; l.data.size=size; l.data.color=color; aim(l,target)
     # Frame the actual character center instead of the world origin.
-    bpy.ops.object.camera_add(location=(-.72,-9.8,2.85)); cam=bpy.context.object; aim(cam,(-.72,1.0,1.83)); cam.data.type="ORTHO"; cam.data.ortho_scale=4.85; bpy.context.scene.camera=cam
+    bpy.ops.object.camera_add(location=(-.10,-9.8,2.95)); cam=bpy.context.object; aim(cam,(-.10,1.0,1.78)); cam.data.type="ORTHO"; cam.data.ortho_scale=5.35; bpy.context.scene.camera=cam
     scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=120; scene.render.fps=24
     engines={i.identifier for i in scene.render.bl_rna.properties["engine"].enum_items}
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
