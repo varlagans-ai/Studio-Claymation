@@ -1,0 +1,6 @@
+{
+  "appId": "com.varlagans.pocketanimator",
+  "appName": "Pocket 3D Animator",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false }
+}
