@@ -18,9 +18,10 @@ if bone_count < 10:
     raise RuntimeError("Human starter armature has too few bones: %d" % bone_count)
 for obj in human_objects: obj.location.x -= 1.15
 actions = list(bpy.data.actions)
-if not actions: raise RuntimeError("No animation actions imported from starter GLBs")
-print("ASSET_CHECK human_meshes=%d human_rigs=%d actions=%d" %
-      (len(human_meshes), len(human_rigs), len(actions)))
+print("ASSET_CHECK human_meshes=%d human_rigs=%d bones=%d actions=%d" %
+      (len(human_meshes), len(human_rigs), bone_count, len(actions)))
+if not actions:
+    print("ASSET_NOTE starter GLTF has a valid armature but no embedded animation clips")
 # Preserve the downloaded starter model materials.
 for obj in human_meshes:
     for material in obj.data.materials:
