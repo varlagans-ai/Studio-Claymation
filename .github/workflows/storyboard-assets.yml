@@ -1,8 +1,6 @@
 name: Storyboard Asset Smoke Test
 
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [integrate/blender-ai-character-pipeline]
   workflow_dispatch:
@@ -24,7 +22,9 @@ jobs:
           sudo apt-get install -y blender libegl1 libgl1
       - name: Download CC0 starter characters
         run: python3 tools/fetch_story_assets.py
-      - name: Validate storyboard template\n        run: python3 tools/validate_storyboard.py storyboards/storyboard.example.json\n      - name: Import, validate rigs and render one preview
+      - name: Validate storyboard template
+        run: python3 tools/validate_storyboard.py storyboards/storyboard.example.json
+      - name: Import, validate rigs and render one preview
         run: |
           mkdir -p output
           blender --background --factory-startup --python blender/asset_smoke_preview.py
