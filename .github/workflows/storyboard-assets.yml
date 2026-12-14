@@ -29,6 +29,10 @@ jobs:
           mkdir -p output
           blender --background --factory-startup --python blender/asset_smoke_preview.py
           test -s output/asset-smoke-preview.png
+      - name: Render the actual clay character scene prototype
+        run: |
+          blender --background --factory-startup --python blender/scene_v3.py
+          test -s output/preview.png
       - name: Upload preview and asset license notes
         uses: actions/upload-artifact@v4
         with:
