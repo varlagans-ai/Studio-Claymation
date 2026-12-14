@@ -143,7 +143,7 @@ def man(M):
     ball("Hood draped behind neck",(x,.18,1.94),(.39,.27,.34),hood)
     ball("Neck",(x,-.02,2.03),(.19,.19,.23),skin)
     # Hood opening, collar, pocket and seams
-    ball("Hood opening",(x,-.30,1.96),(.29,.085,.17),dark)
+    ball("Shadow inside hood",(x,-.285,1.96),(.205,.045,.075),dark)
     ball("Kangaroo pocket",(x,-.346,1.34),(.31,.035,.16),hood)
     stroke("Pocket seam",[(x-.29,-.35,1.43),(x-.25,-.38,1.22),(x+.25,-.38,1.22),(x+.29,-.35,1.43)],stitch,.009)
     for side in (-1,1):
@@ -178,9 +178,9 @@ def man(M):
     stroke("Smile upper",[(x-.12,-.447,2.31),(x,-.47,2.285),(x+.12,-.447,2.31)],dark,.014)
     stroke("Smile lower",[(x-.065,-.455,2.275),(x,-.46,2.26),(x+.065,-.455,2.275)],blush,.009)
     # Dense hand-formed curls cover the entire scalp; no exposed smooth helmet dome.
-    ball("Hair underlayer",(x,.035,2.91),(.455,.365,.205),hair,64,40)
+    # No smooth cap: the curls themselves form the complete hair silhouette.
     # Fibonacci-like distribution over the upper/front ellipsoid surface.
-    curl_count=156
+    curl_count=240
     golden_angle=math.pi*(3-math.sqrt(5))
     for i in range(curl_count):
         nz=1-2*(i+.5)/curl_count
