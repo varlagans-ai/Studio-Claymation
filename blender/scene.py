@@ -302,6 +302,7 @@ def import_storyboard_models(storyboard, project_root, timeline=None):
         path = record["resolved_path"]
         extension = Path(path).suffix.lower()
         before = set(bpy.data.objects)
+        actions_before = set(bpy.data.actions)
         if extension in (".glb", ".gltf"):
             bpy.ops.import_scene.gltf(filepath=path)
         elif extension == ".fbx":
@@ -314,11 +315,16 @@ def import_storyboard_models(storyboard, project_root, timeline=None):
         elif extension == ".blend":
             with bpy.data.libraries.load(path, link=False) as (source, target):
                 target.objects = list(source.objects)
+                target.actions = list(source.actions)
             for obj in target.objects:
                 if obj is not None:
                     bpy.context.scene.collection.objects.link(obj)
 
         imported = list(set(bpy.data.objects) - before)
+        imported_actions = sorted(
+            (action for action in bpy.data.actions if action not in actions_before),
+            key=lambda action: action.name.lower(),
+        )
         if not imported:
             raise RuntimeError(f"Model import produced no objects: {record['id']} ({path})")
 
@@ -375,6 +381,7 @@ def import_storyboard_models(storyboard, project_root, timeline=None):
             "model_path": record["model_path"],
             "object_count": len(imported),
             "armature_count": sum(1 for obj in imported if obj.type == "ARMATURE"),
+            "animation_clips": [action.name for action in imported_actions],
             "rigging": rigging_report,
             "used_in_shots": record["used_in_shots"],
         })
@@ -415,6 +422,81 @@ def environment(M):
             b=o.modifiers.new("Soft tile corners","BEVEL"); b.width=.025; b.segments=3
 
 
+def apply_storyboard_animation_clips(storyboard, timeline, imported_report):
+    """Place named imported animation clips into the matching storyboard shots."""
+    reports = {item["id"]: item for item in imported_report if item["type"] == "character"}
+    applied = []
+    rigs_by_id = {}
+    for asset_id in reports:
+        anchor = bpy.data.objects.get(f"Storyboard character {asset_id}")
+        if anchor:
+            rigs_by_id[asset_id] = [
+                obj for obj in anchor.children_recursive if obj.type == "ARMATURE"
+            ]
+
+    for shot_index, shot in enumerate(storyboard.get("shots", []), 1):
+        shot_info = next(
+            (item for item in timeline.get("shots", [])
+             if item["shot_index"] == shot_index),
+            None,
+        )
+        if not shot_info:
+            continue
+        for action_spec in shot.get("actions", []):
+            clip_name = action_spec.get("animation_clip")
+            if not clip_name:
+                continue
+            asset_id = action_spec.get("character_id")
+            if asset_id not in reports:
+                raise RuntimeError(
+                    f"Shot {shot_index}: no imported character asset for {asset_id!r}"
+                )
+            report = reports[asset_id]
+            match = next(
+                (name for name in report.get("animation_clips", [])
+                 if name.casefold() == clip_name.casefold()),
+                None,
+            )
+            if not match:
+                raise RuntimeError(
+                    f"Shot {shot_index}: animation clip {clip_name!r} not found for "
+                    f"{asset_id!r}; available={report.get('animation_clips', [])}"
+                )
+            clip = bpy.data.actions.get(match)
+            rigs = rigs_by_id.get(asset_id, [])
+            if clip is None or len(rigs) != 1:
+                raise RuntimeError(
+                    f"Shot {shot_index}: expected one armature and clip {match!r} "
+                    f"for {asset_id!r}; armatures={len(rigs)}"
+                )
+            rig = rigs[0]
+            if rig.animation_data is None:
+                rig.animation_data_create()
+            rig.animation_data.action = None
+            rig.animation_data.use_nla = True
+            track = rig.animation_data.nla_tracks.new()
+            track.name = f"Shot_{shot_index}_{match}"
+            start = int(shot_info["start_frame"])
+            end = int(shot_info["end_frame"])
+            strip = track.strips.new(match, start, clip)
+            clip_start, clip_end = clip.frame_range
+            clip_length = max(1.0, float(clip_end - clip_start))
+            shot_length = max(1.0, float(end - start + 1))
+            strip.action_frame_start = clip_start
+            strip.action_frame_end = clip_end
+            strip.scale = shot_length / clip_length
+            strip.blend_type = "REPLACE"
+            strip.extrapolation = "NOTHING"
+            applied.append({
+                "shot_index": shot_index,
+                "character_id": asset_id,
+                "clip": match,
+                "start_frame": start,
+                "end_frame": end,
+            })
+    return applied
+
+
 def apply_storyboard_timeline(scene, camera):
     """Apply storyboard shot timing and camera blocking to the current prototype set.
 
@@ -437,7 +519,11 @@ def apply_storyboard_timeline(scene, camera):
     imported_models = import_storyboard_models(data, Path(__file__).resolve().parents[1], timeline)
     with open("output/model_import_report.json", "w", encoding="utf-8") as report_file:
         json.dump(imported_models, report_file, ensure_ascii=False, indent=2)
-    print(f"Imported {len(imported_models)} storyboard model asset(s)")
+    animation_report = apply_storyboard_animation_clips(data, timeline, imported_models)
+    with open("output/animation_clip_report.json", "w", encoding="utf-8") as report_file:
+        json.dump(animation_report, report_file, ensure_ascii=False, indent=2)
+    print(f"Imported {len(imported_models)} storyboard model asset(s); "
+          f"bound {len(animation_report)} animation clip(s)")
     scene.frame_start = timeline["frame_start"]
     scene.frame_end = timeline["frame_end"]
     scene.render.fps = timeline["fps"]
