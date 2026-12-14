@@ -102,13 +102,16 @@ def collect_job(result, api_key, timeout=240, poll_interval=5):
             raise ThreeWSMCPError(
                 f"Job three.ws masih berjalan. Buka viewer: {current.get('viewer_url', '')}"
             )
-        current = call_tool("check_job", {"job_id": job_id}, api_key, timeout=60)
-        if current.get("status") == "pending":
+        current = call_tool("get_job", {"job_id": job_id}, api_key, timeout=60)
+        status = current.get("status")
+        if status == "pending":
             time.sleep(poll_interval)
             continue
-        if current.get("status") == "failed":
+        if status == "failed":
             raise ThreeWSMCPError(
-                current.get("message") or current.get("reason") or "Job three.ws gagal."
+                current.get("reason") or current.get("message") or "Job three.ws gagal."
             )
+        if status != "done":
+            raise ThreeWSMCPError("Status job three.ws tidak dikenal: " + str(status))
         break
     return current
