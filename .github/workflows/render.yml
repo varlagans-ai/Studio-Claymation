@@ -48,7 +48,8 @@ jobs:
         run: |
           mkdir -p output
           blender --background --factory-startup --python blender/scene.py
-          ffmpeg -y -framerate 24 -i output/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart output/studio_claymation.mp4
+          FPS=$(python3 -c "import json; print(json.load(open('storyboard/example.json')).get('fps', 24))")
+          ffmpeg -y -framerate "$FPS" -i output/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart output/studio_claymation.mp4
           test -s output/studio_claymation.mp4
       - name: Upload preview
         if: github.event_name == 'push' || inputs.mode == 'preview'
