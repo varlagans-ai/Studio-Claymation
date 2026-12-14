@@ -171,6 +171,76 @@ def man(M):
     animate_location(hand,[(1,(sx+.23,-.16,1.15)),(32,(sx+.30,-.16,1.42)),(48,(sx+.30,-.16,1.38)),(64,(sx+.30,-.16,1.43)),(82,(sx+.23,-.16,1.15)),(120,(sx+.23,-.16,1.15))])
     animate_rotation(head,[(1,(0,0,0)),(28,(0,0,.035)),(52,(0,0,-.035)),(78,(0,0,.02)),(120,(0,0,0))])
 
+
+    prototype_collection = bpy.data.collections.new("Prototype Character")
+    bpy.context.scene.collection.children.link(prototype_collection)
+    for obj in set(bpy.data.objects) - existing_objects:
+        for old_collection in list(obj.users_collection):
+            old_collection.objects.unlink(obj)
+        prototype_collection.objects.link(obj)
+
+
+def import_storyboard_models(storyboard, project_root):
+    """Import assigned character/prop models and apply storyboard transforms."""
+    from model_asset_pipeline import resolve_storyboard_models
+
+    records = resolve_storyboard_models(storyboard, project_root)
+    imported_report = []
+    for record in records:
+        path = record["resolved_path"]
+        extension = Path(path).suffix.lower()
+        before = set(bpy.data.objects)
+        if extension in (".glb", ".gltf"):
+            bpy.ops.import_scene.gltf(filepath=path)
+        elif extension == ".fbx":
+            bpy.ops.import_scene.fbx(filepath=path)
+        elif extension == ".obj":
+            if hasattr(bpy.ops.wm, "obj_import"):
+                bpy.ops.wm.obj_import(filepath=path)
+            else:
+                bpy.ops.import_scene.obj(filepath=path)
+        elif extension == ".blend":
+            with bpy.data.libraries.load(path, link=False) as (source, target):
+                target.objects = list(source.objects)
+            for obj in target.objects:
+                if obj is not None:
+                    bpy.context.scene.collection.objects.link(obj)
+
+        imported = list(set(bpy.data.objects) - before)
+        if not imported:
+            raise RuntimeError(f"Model import produced no objects: {record['id']} ({path})")
+
+        transform = record["transform"]
+        anchor = bpy.data.objects.new(f"Storyboard {record['type']} {record['id']}", None)
+        bpy.context.scene.collection.objects.link(anchor)
+        anchor.location = transform["location"]
+        anchor.rotation_euler = tuple(math.radians(v) for v in transform["rotation_degrees"])
+        anchor.scale = transform["scale"]
+        for obj in imported:
+            obj.parent = anchor
+
+        imported_collection = bpy.data.collections.new(
+            f"Storyboard {record['type']} - {record['id']}"
+        )
+        bpy.context.scene.collection.children.link(imported_collection)
+        for obj in [anchor] + imported:
+            for old_collection in list(obj.users_collection):
+                old_collection.objects.unlink(obj)
+            imported_collection.objects.link(obj)
+
+        imported_report.append({
+            "type": record["type"], "id": record["id"],
+            "model_path": record["model_path"],
+            "object_count": len(imported), "used_in_shots": record["used_in_shots"],
+        })
+
+    if any(item["type"] == "character" for item in imported_report):
+        prototype = bpy.data.collections.get("Prototype Character")
+        if prototype:
+            for obj in prototype.objects:
+                obj.hide_render = True
+    return imported_report
+
 def environment(M):
     wall,trim,wood,glass,pot,leaf,ground,stone=M
     # handcrafted miniature studio courtyard, softened rather than a blank cyclorama
