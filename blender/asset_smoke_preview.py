@@ -25,16 +25,14 @@ actions = list(bpy.data.actions)
 if not actions: raise RuntimeError("No animation actions imported from starter GLBs")
 print("ASSET_CHECK human_meshes=%d human_rigs=%d cat_meshes=%d cat_rigs=%d actions=%d" %
       (len(human_meshes), len(human_rigs), len(cat_meshes), len(cat_rigs), len(actions)))
-mat = bpy.data.materials.new("Preview_Matte_Clay")
-mat.diffuse_color = (0.42, 0.22, 0.16, 1)
-mat.use_nodes = True
-bs = mat.node_tree.nodes.get("Principled BSDF")
-if bs:
-    bs.inputs["Base Color"].default_value = (0.42, 0.22, 0.16, 1)
-    bs.inputs["Roughness"].default_value = 0.82
+# Preserve the downloaded PBR materials and painted cat markings.
 for obj in human_meshes + cat_meshes:
-    obj.data.materials.clear()
-    obj.data.materials.append(mat)
+    for material in obj.data.materials:
+        if material and material.use_nodes:
+            shader = material.node_tree.nodes.get("Principled BSDF")
+            if shader and "Roughness" in shader.inputs:
+                shader.inputs["Roughness"].default_value = max(0.68, shader.inputs["Roughness"].default_value)
+
 bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -0.04))
 floor = bpy.context.object
 floor.name = "Preview_Ground"
