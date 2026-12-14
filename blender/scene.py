@@ -214,8 +214,12 @@ def man(M):
     for side in (-1,1):
         stroke("Hood drawstring",[(x+side*.10,-.37,1.98),(x+side*.12,-.39,1.78),(x+side*.13,-.39,1.69)],stitch,.012)
     # Body breathing and arm wave; hand movement is visibly readable
-    for f,z in ((1,1.43),(18,1.47),(36,1.43),(54,1.47),(72,1.43),(90,1.47),(108,1.43),(120,1.43)):
-        torso.location.z=z; torso.keyframe_insert(data_path="location",frame=f)
+    # sculpted_loft vertices are already authored in world-space Z around
+    # the torso center (1.43). Animate only a small breathing OFFSET here;
+    # assigning 1.43 again translated the whole mesh upward and created the
+    # huge gray dome above the character's head.
+    for f,z_offset in ((1,0.0),(18,0.04),(36,0.0),(54,0.04),(72,0.0),(90,0.04),(108,0.0),(120,0.0)):
+        torso.location.z=z_offset; torso.keyframe_insert(data_path="location",frame=f)
     sleeve,hand,side,sx=shoulders[1]
     # Sleeve remains attached in its modeled pose; rotate its mesh about its own shoulder pivot in a later rig pass.
     animate_location(hand,[(1,(sx+.23,-.16,1.15)),(32,(sx+.30,-.16,1.42)),(48,(sx+.30,-.16,1.38)),(64,(sx+.30,-.16,1.43)),(82,(sx+.23,-.16,1.15)),(120,(sx+.23,-.16,1.15))])
@@ -627,6 +631,9 @@ def main():
             ],
         })
     os.makedirs("output", exist_ok=True)
+    torso_diag = next((item for item in head_diag if item["name"] == "One-piece tailored hoodie torso"), None)
+    if torso_diag is None or torso_diag["bounds_max"][2] > 2.30:
+        raise RuntimeError("Torso geometry intrudes into the head region: " + json.dumps(torso_diag))
     with open("output/head_diagnostics.json", "w", encoding="utf-8") as diag_file:
         json.dump(head_diag, diag_file, indent=2)
     print("HEAD_DIAGNOSTICS " + json.dumps(head_diag))
