@@ -128,11 +128,10 @@ def main():
         raise RuntimeError(f"No supported Eevee engine found. Available: {sorted(available_engines)}")
     scene.render.resolution_x=720; scene.render.resolution_y=1280; scene.render.resolution_percentage=100
     scene.render.fps=24
-    scene.render.image_settings.file_format="FFMPEG"
-    scene.render.ffmpeg.format="MPEG4"; scene.render.ffmpeg.codec="H264"
-    scene.render.ffmpeg.constant_rate_factor="MEDIUM"
-    scene.render.filepath=os.path.abspath("output/studio_claymation.mp4")
+    # Render an image sequence; Blender 5 removed the legacy FFMPEG output enum.
+    scene.render.image_settings.file_format="PNG"
     scene.render.image_settings.color_mode="RGB"
+    scene.render.filepath=os.path.abspath("output/frame_")
     scene.view_settings.view_transform="Standard"
     scene.view_settings.look="Medium High Contrast"
     scene.frame_set(1)
