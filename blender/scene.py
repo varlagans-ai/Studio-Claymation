@@ -446,6 +446,13 @@ def main():
     stone=clay("Stone pavers",(.36,.30,.24),.98,.01)
     environment((wall,trim,wood,glass,pot,leaf,ground,stone))
     man((skin,hoodie,hair,dark,white,iris,blush,stitch))
+    # Diagnostic inventory for every mesh around the character's head.
+    for candidate in bpy.context.scene.objects:
+        if candidate.type == "MESH" and abs(candidate.location.x + .72) < 1.0 and candidate.location.z > 2.35:
+            print("HEAD_MESH_DIAG", candidate.name,
+                  "loc", tuple(round(v,3) for v in candidate.location),
+                  "dims", tuple(round(v,3) for v in candidate.dimensions),
+                  "materials", [m.name if m else None for m in candidate.data.materials])
     # Final scene-level guard: remove any oversized legacy scalp mesh accidentally
     # left outside the prototype collection by older scene builders.
     for candidate in list(bpy.context.scene.objects):
