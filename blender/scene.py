@@ -265,6 +265,9 @@ def auto_rig_imported_character(imported, asset_id):
     spec["height"] = measurements["height"]
     spec = fit_rig.fit_spec(spec, mesh, iters=8)
     rig = rig_build.build_armature(spec, name=f"Rig_{asset_id}")
+    # Bake the imported object transform before writing world-space envelope
+    # weights. Let weights.auto_weights add the single Armature modifier.
+    rig_build.attach_mesh(mesh, rig, add_modifier=False)
     stats = weights.auto_weights(mesh, rig, spec, method="envelope", smooth_iters=2, verbose=True)
     if stats.get("unweighted", 0) > 0 or stats.get("validate"):
         raise RuntimeError(
