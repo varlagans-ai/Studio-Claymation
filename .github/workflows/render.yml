@@ -82,6 +82,7 @@ jobs:
           name: studio-claymation-prototype-preview
           path: |
             output/preview.png
+            output/head_diagnostics.json
             output/asset_manifest.json
             output/model_import_report.json
             output/animation_clip_report.json
