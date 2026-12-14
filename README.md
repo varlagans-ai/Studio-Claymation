@@ -65,7 +65,7 @@ python3 tools/threews_generator.py \
   --output assets/generated/parcel_box.glb
 ```
 
-A free three.ws account and API key are required; generation is not anonymous. The free draft lane is limited to one subject and draft-fidelity geometry, and it does **not** rig characters. It is suitable for testing static props and visual assets, not a complete animated character pipeline. Free usage is rate-limited, so generation can return a temporary quota/busy error. Never commit the API key; keep it in an environment variable or GitHub Actions secret.
+A free three.ws account and API key (or OAuth connection) are required for generation; this is not a paid API subscription, but it is not anonymous. The standard free tier returns a textured GLB; `draft` and `high` are optional quality tiers. Usage is rate-limited to 4 generations per minute and 30 per hour per account according to the current documentation. Never commit the API key; keep it in an environment variable or GitHub Actions secret.
 
 After generating a model, reference its repository-relative path from the matching storyboard character/prop using `model_path`. The existing Blender importer then loads it. A generated humanoid remains static until a separate rigging/animation stage is implemented.
 
@@ -75,9 +75,10 @@ After generating a model, reference its repository-relative path from the matchi
 A static humanoid GLB can be sent through the free three.ws Studio `rig_mesh` tool:
 
 ```bash
+export THREE_WS_API_KEY="your-free-account-api-key"
 python3 tools/threews_rig.py \
   --glb-url "https://three.ws/cdn/source-character.glb" \
   --output assets/generated/character_rigged.glb
 ```
 
-The rig client uses the public `/api/mcp-studio` JSON-RPC endpoint and downloads the returned rigged GLB. The input must be a reachable HTTPS GLB containing a roughly humanoid figure (head, torso, two arms and two legs). This operation adds a skeleton and skin weights; it does not create acting, facial performance, or motion by itself. The resulting file can be imported through the existing storyboard `model_path` support. Validate the rig and inspect the mesh before using it in a production render.
+The rig client uses the `/api/mcp-studio` JSON-RPC endpoint with the same free-account API key (`THREE_WS_API_KEY`) and downloads the returned rigged GLB. The input must be a reachable HTTPS GLB containing a roughly humanoid figure (head, torso, two arms and two legs). This operation adds a skeleton and skin weights; it does not create acting, facial performance, or motion by itself. The resulting file can be imported through the existing storyboard `model_path` support. Validate the rig and inspect the mesh before using it in a production render.
