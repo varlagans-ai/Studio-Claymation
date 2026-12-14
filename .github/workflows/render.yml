@@ -42,7 +42,7 @@ jobs:
         run: |
           mkdir -p output
           blender --background --factory-startup --python tests/blender_model_import_smoke.py
-      - name: Generate and auto-rig storyboard characters (free Studio)
+      - name: Generate storyboard character drafts (optional free Studio)
         if: github.event_name == 'workflow_dispatch' && inputs.generate_models
         env:
           THREE_WS_API_KEY: ${{ secrets.THREE_WS_API_KEY }}
