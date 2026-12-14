@@ -69,11 +69,38 @@ def collect_model_references(storyboard):
                     raise ModelAssetError(
                         f"{asset_type} id {asset_id!r} uses conflicting model_path values"
                     )
+                if previous and previous["transform"] != normalized_transform:
+                    raise ModelAssetError(
+                        f"{asset_type} id {asset_id!r} uses conflicting transforms"
+                    )
                 if previous is None:
+                    transform = asset.get("transform", {})
+                    if not isinstance(transform, dict):
+                        raise ModelAssetError(
+                            f"characters/props {asset_id!r} transform must be an object"
+                        )
+                    location = transform.get("location", [0.0, 0.0, 0.0])
+                    rotation = transform.get("rotation_degrees", [0.0, 0.0, 0.0])
+                    scale = transform.get("scale", [1.0, 1.0, 1.0])
+                    for label, values in (("location", location), ("rotation_degrees", rotation), ("scale", scale)):
+                        if not isinstance(values, (list, tuple)) or len(values) != 3:
+                            raise ModelAssetError(
+                                f"{asset_type} {asset_id!r} transform.{label} must contain 3 numbers"
+                            )
+                        if any(not isinstance(value, (int, float)) for value in values):
+                            raise ModelAssetError(
+                                f"{asset_type} {asset_id!r} transform.{label} must contain numbers"
+                            )
+                    normalized_transform = {
+                        "location": [float(v) for v in location],
+                        "rotation_degrees": [float(v) for v in rotation],
+                        "scale": [float(v) for v in scale],
+                    }
                     records[key] = {
                         "type": asset_type[:-1],
                         "id": asset_id.strip(),
                         "model_path": model_path.strip(),
+                        "transform": normalized_transform,
                         "used_in_shots": [],
                     }
                 if shot_index not in records[key]["used_in_shots"]:
