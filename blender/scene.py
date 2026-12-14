@@ -118,7 +118,14 @@ def main():
     for frame,angle in ((1,-0.2),(30,0.15),(60,-0.2),(90,0.15),(120,-0.2)):
         tail.rotation_euler[1]=angle; tail.keyframe_insert(data_path="rotation_euler",frame=frame)
 
-    scene.render.engine="BLENDER_EEVEE_NEXT" if bpy.app.version >= (4,2,0) else "BLENDER_EEVEE"
+    # Choose an Eevee engine identifier supported by this Blender build.
+    available_engines = {item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items}
+    if "BLENDER_EEVEE_NEXT" in available_engines:
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+    elif "BLENDER_EEVEE" in available_engines:
+        scene.render.engine = "BLENDER_EEVEE"
+    else:
+        raise RuntimeError(f"No supported Eevee engine found. Available: {sorted(available_engines)}")
     scene.render.resolution_x=720; scene.render.resolution_y=1280; scene.render.resolution_percentage=100
     scene.render.fps=24
     scene.render.image_settings.file_format="FFMPEG"
