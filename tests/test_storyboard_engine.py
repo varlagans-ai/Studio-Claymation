@@ -135,9 +135,11 @@ class ModelAssetPipelineTests(unittest.TestCase):
     def test_normalizes_transform_defaults_and_custom_values(self):
         refs = collect_model_references(self.story)
         self.assertEqual(refs[0]["transform"]["location"], [0.0, 0.0, 0.0])
-        self.story["shots"][0]["characters"][0]["transform"] = {
+        custom_transform = {
             "location": [1, 2, 3], "rotation_degrees": [0, 90, 0], "scale": [2, 2, 2]
         }
+        self.story["shots"][0]["characters"][0]["transform"] = custom_transform
+        self.story["shots"][1]["characters"][0]["transform"] = custom_transform
         refs = collect_model_references(self.story)
         self.assertEqual(refs[0]["transform"]["rotation_degrees"], [0.0, 90.0, 0.0])
 
