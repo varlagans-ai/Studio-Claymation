@@ -52,3 +52,19 @@ A storyboard character or prop can reference a model file already stored inside 
 ```
 
 Supported formats are GLB, glTF, FBX, OBJ, and BLEND. Paths must remain inside the repository, and the referenced file must exist. Blender imports explicitly assigned models, applies the transform, reuses a stable ID across shots, and writes `output/model_import_report.json`. When a storyboard character model is imported, the old prototype character is hidden for the render. This is model **import**, not automatic text-to-3D generation; a model file must be supplied first.
+
+
+## Optional free text-to-3D draft generation
+
+The repository includes `tools/threews_generator.py`, an optional client for the three.ws free draft-generation lane. It creates one subject as a GLB and can be run without a local Blender installation:
+
+```bash
+export THREE_WS_API_KEY="your-free-account-api-key"
+python3 tools/threews_generator.py \
+  --prompt "a small hand-sculpted clay parcel box, rounded edges" \
+  --output assets/generated/parcel_box.glb
+```
+
+A free three.ws account and API key are required; generation is not anonymous. The free draft lane is limited to one subject and draft-fidelity geometry, and it does **not** rig characters. It is suitable for testing static props and visual assets, not a complete animated character pipeline. Free usage is rate-limited, so generation can return a temporary quota/busy error. Never commit the API key; keep it in an environment variable or GitHub Actions secret.
+
+After generating a model, reference its repository-relative path from the matching storyboard character/prop using `model_path`. The existing Blender importer then loads it. A generated humanoid remains static until a separate rigging/animation stage is implemented.
