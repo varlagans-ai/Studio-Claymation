@@ -71,6 +71,7 @@ def man(M):
         sx=x+side*.48
         sh=ball("Rounded hoodie shoulder",(sx,0,1.76),(.24,.28,.25),hood)
         sleeve=capsule("Padded hoodie sleeve",(sx,0,1.78),(sx+side*.22,-.12,1.30),.19,hood,.145)
+        sleeve.rotation_mode="XYZ"
         cuff=ball("Ribbed sleeve cuff",(sx+side*.22,-.12,1.29),(.15,.16,.12),dark)
         hand=ball("Hand",(sx+side*.23,-.16,1.15),(.14,.13,.15),skin)
         for j in range(4):
