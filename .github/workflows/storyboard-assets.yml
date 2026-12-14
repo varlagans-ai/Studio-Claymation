@@ -39,6 +39,7 @@ jobs:
           name: storyboard-asset-smoke-test
           path: |
             output/asset-smoke-preview.png
+            output/preview.png
             assets/library/ASSET_SOURCES.md
           if-no-files-found: error
           retention-days: 14
