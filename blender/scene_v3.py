@@ -91,53 +91,50 @@ def build():
         a=i*math.tau/7
         tube("Plant stem",[(-2.8,2.2,3.85),(-2.8+math.cos(a)*.22,2.2,4.18)],.025,green,5)
         uv("Plant leaf",(-2.8+math.cos(a)*.22,2.2,4.15),(.10,.055,.18),green,24)
-    # Main figure seated, torso broad and close to camera
-    x=-.12
-    meta_form("Unified hoodie torso",[
-        ((x,0,1.42),.76,2.0),((x-.42,0,1.55),.43,2),((x+.42,0,1.55),.43,2),
-        ((x,-.02,1.92),.48,2),((x,-.04,1.08),.48,2)],hoodie,.045)
-    # thick hood collar around neck
-    meta_form("Thick folded hood collar",[
-        ((x-.34,-.28,2.02),.30,2),((x+.34,-.28,2.02),.30,2),((x,-.32,1.91),.30,2),
-        ((x-.22,.15,2.05),.28,2),((x+.22,.15,2.05),.28,2)],hoodie,.04)
-    # neck and head as soft sculpted forms
-    meta_form("Neck and jaw",[
-        ((x,-.08,2.24),.25,2),((x,-.10,2.42),.30,2),((x,-.12,2.58),.34,2)],skin,.035)
-    head=meta_form("Organic sculpted head",[
-        ((x,-.08,2.93),.59,2),((x,-.08,3.25),.55,2),((x-.30,-.08,2.87),.36,2),
-        ((x+.30,-.08,2.87),.36,2),((x,-.10,2.70),.39,2)],skin,.028)
+    # Main figure: one continuous, softly sculpted silhouette
+    x=-.28
+    torso=uv("Single rounded hoodie torso",(x,0,1.38),(.62,.34,.78),hoodie,64)
+    torso.rotation_euler[1]=-.035
+    for side in (-1,1):
+        uv("Soft hoodie shoulder",(x+side*.48,-.005,1.78),(.30,.34,.34),hoodie,40)
+    # short neck tucked naturally into the hood
+    uv("Short neck",(x,-.08,2.13),(.22,.22,.30),skin,48)
+    uv("Hood collar",(x,-.10,1.98),(.39,.30,.20),hoodie,48)
+    # single head mesh with a gentle jaw taper
+    head=uv("Unified sculpted head",(x,-.08,2.83),(.49,.39,.66),skin,64)
+    head.scale=(.49,.39,.66)
     # ears and cheeks merge visually with head
     for side in (-1,1):
         uv("Ear",(x+side*.57,-.08,2.95),(.14,.13,.20),skin)
         uv("Inner ear",(x+side*.60,-.205,2.96),(.065,.025,.105),blush,32)
-        uv("Soft cheek",(x+side*.29,-.47,2.78),(.16,.085,.115),skin)
-        uv("Cheek blush",(x+side*.29,-.575,2.76),(.09,.012,.04),blush,24)
-        ex=x+side*.205
-        uv("Eye socket",(ex,-.505,3.04),(.17,.07,.18),skin)
-        uv("Eye white",(ex,-.565,3.04),(.092,.045,.108),eye)
-        uv("Iris",(ex+side*.015,-.612,3.035),(.052,.023,.068),iris)
-        uv("Pupil",(ex+side*.015,-.635,3.035),(.029,.012,.043),dark)
-        uv("Eye catchlight",(ex-.025,-.65,3.075),(.021,.009,.024),glint,20)
-        brow= tube("Thick sculpted eyebrow",[(ex-.14,-.57,3.27),(ex,-.61,3.31),(ex+.14,-.57,3.28)],.045,hair,8)
+        uv("Soft cheek",(x+side*.27,-.425,2.66),(.105,.055,.09),skin,40)
+        uv("Cheek blush",(x+side*.27,-.475,2.65),(.055,.009,.022),blush,24)
+        ex=x+side*.17
+        uv("Eye socket",(ex,-.435,2.98),(.125,.045,.135),skin,40)
+        uv("Eye white",(ex,-.474,2.98),(.078,.035,.091),eye,40)
+        uv("Iris",(ex+side*.008,-.507,2.975),(.041,.018,.054),iris,32)
+        uv("Pupil",(ex+side*.008,-.524,2.975),(.023,.010,.036),dark,32)
+        uv("Eye catchlight",(ex-.018,-.538,3.005),(.014,.007,.017),glint,20)
+        tube("Natural eyebrow",[(ex-.105,-.47,3.145),(ex,-.49,3.17),(ex+.105,-.47,3.145)],.027,hair,8)
     # bridge and rounded nose
-    meta_form("Sculpted nose",[
-        ((x,-.57,2.91),.11,2),((x,-.63,2.84),.095,2)],skin,.025)
-    # open friendly smile and lips
-    uv("Open mouth shadow",(x,-.575,2.66),(.13,.035,.065),dark)
-    uv("Lower lip",(x,-.61,2.615),(.12,.025,.035),blush)
+    uv("Soft nose bridge",(x,-.445,2.82),(.075,.07,.13),skin,40)
+    uv("Rounded nose",(x,-.505,2.77),(.09,.075,.065),skin,40)
+    # restrained friendly smile
+    tube("Smile crease",[(x-.095,-.475,2.57),(x,-.49,2.545),(x+.095,-.475,2.57)],.018,dark,8)
+    uv("Lower lip",(x,-.475,2.525),(.07,.018,.018),blush,24)
     # hair cap and individual thick sculpted locks sweeping over forehead
-    meta_form("Hair cap",[
-        ((x,.02,3.43),.62,2),((x-.36,.02,3.27),.42,2),((x+.36,.02,3.28),.42,2)],hair,.035)
-    for i in range(13):
-        side=-1 if i%2==0 else 1
-        sx=x+side*random.uniform(.12,.48)
-        z=3.52+random.uniform(-.10,.16)
-        y=-.20+random.uniform(-.04,.08)
-        pts=[(sx+.10*side,y+.10,z+.05),(sx,y-.04,z+.08),(sx-.13*side,y-.13,z-.12),(sx-.18*side,y-.16,z-.24)]
-        tube("Thick hand-sculpted curl lock",pts,random.uniform(.065,.085),hair,9)
-    for i in range(8):
-        xx=x-.39+i*.11
-        tube("Curly fringe lock",[(xx,-.36,3.39),(xx+.035,-.48,3.30),(xx+.07,-.50,3.17)],.075,hair,8)
+    # Rounded hair mass with small sculpted curls, not thick pipe-like strands
+    uv("Sculpted hair cap",(x,.015,3.34),(.53,.405,.31),hair,64)
+    for i in range(17):
+        angle=(i/17)*math.tau
+        xx=x+math.cos(angle)*.39
+        yy=-.035+math.sin(angle)*.30
+        zz=3.38+random.uniform(-.035,.09)
+        curl=uv("Individual clay curl",(xx,yy,zz),(.105,.105,.12),hair,32)
+        curl.rotation_euler[1]=random.uniform(-.35,.35)
+    for i in range(9):
+        xx=x-.32+i*.08
+        uv("Soft curly fringe",(xx,-.365,3.22+random.uniform(-.025,.035)),(.085,.075,.105),hair,32)
     # hoodie details: drawstrings, pocket seam, natural folds
     for side in (-1,1):
         tube("Hood drawstring",[(x+side*.13,-.39,2.02),(x+side*.15,-.43,1.72),(x+side*.16,-.43,1.48)],.025,seam,6)
@@ -146,16 +143,16 @@ def build():
     for side in (-1,1):
         tube("Sleeve fold",[(x+side*.48,-.26,1.82),(x+side*.63,-.43,1.52),(x+side*.72,-.42,1.25)],.026,seam,6)
     # Foreground arm and open gesturing hand
-    meta_form("Left sleeve",[
-        ((x-.55,-.03,1.65),.31,2),((x-.78,-.20,1.38),.27,2),((x-.91,-.36,1.15),.24,2)],hoodie,.04)
-    meta_form("Right sleeve",[
-        ((x+.55,-.03,1.65),.31,2),((x+.76,-.19,1.38),.26,2),((x+.82,-.32,1.12),.23,2)],hoodie,.04)
-    uv("Hand palm",(x-.93,-.57,1.28),(.22,.11,.20),skin)
+    # Sleeves follow the torso with rounded continuous-looking forms
+    for side in (-1,1):
+        arm=uv("Integrated hoodie sleeve",(x+side*.62,-.12,1.42),(.23,.29,.48),hoodie,48)
+        arm.rotation_euler[1]=side*-.42
+    uv("Left hand palm",(x-.82,-.43,1.12),(.15,.10,.14),skin,40)
     for i in range(4):
-        xx=x-1.08+i*.10
-        tube("Natural clay finger",[(xx,-.60,1.30),(xx-.04,-.67,1.48+(.05 if i in (1,2) else 0)),(xx-.06,-.68,1.57)],.055,skin,7)
+        xx=x-.94+i*.075
+        tube("Short rounded clay finger",[(xx,-.49,1.12),(xx-.015,-.52,1.22),(xx-.02,-.52,1.28)],.032,skin,8)
     # cat lounging on desk to the right, visible behind shoulder
-    cx=1.55
+    cx=1.18
     meta_form("Plump orange cat body",[
         ((cx,.35,.83),.43,2),((cx-.22,.30,.77),.34,2),((cx+.20,.30,.77),.34,2)],orange,.045)
     uv("Cat head",(cx,.04,1.25),(.39,.31,.34),orange)
@@ -185,8 +182,8 @@ def build():
         ("Soft face fill",(0,-4,3),140,3,(1,.88,.73),(0,0,2.8))]:
         bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object
         l.name=name; l.data.energy=power; l.data.shape="DISK"; l.data.size=size; l.data.color=color; aim(l,target)
-    bpy.ops.object.camera_add(location=(.22,-9.6,3.05)); cam=bpy.context.object
-    aim(cam,(.22,.7,2.55)); cam.data.type="ORTHO"; cam.data.ortho_scale=5.35; bpy.context.scene.camera=cam
+    bpy.ops.object.camera_add(location=(.18,-10.5,3.0)); cam=bpy.context.object
+    aim(cam,(.18,.65,2.35)); cam.data.type="ORTHO"; cam.data.ortho_scale=5.95; bpy.context.scene.camera=cam
     scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=120; scene.render.fps=24
     ids={e.identifier for e in scene.render.bl_rna.properties["engine"].enum_items}
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in ids else "BLENDER_EEVEE"
