@@ -56,7 +56,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: studio-claymation-preview
-          path: output/preview.png
+          path: |
+            output/preview.png
+            output/asset_manifest.json
           if-no-files-found: error
           retention-days: 7
       - name: Upload MP4
