@@ -16,8 +16,8 @@
       "duration_seconds": 4,
       "location": "cozy_miniature_living_room",
       "camera": {
-        "shot": "medium_wide",
-        "movement": "slow_dolly_in"
+        "shot": "medium",
+        "movement": "slow_push_in"
       },
       "action": [
         {
