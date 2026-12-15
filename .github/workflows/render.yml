@@ -2,7 +2,9 @@ name: Render Claymation
 
 on:
   push:
-    branches: [main, rebuild-organic-claymation]
+    branches: [main, rebuild-organic-claymation, feat/story-engine-foundation]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       mode:
@@ -27,6 +29,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Validate episode story manifest
+        run: python3 studio/story.py stories/episode_001.json
+      - name: Run story engine tests
+        run: python3 -m unittest discover -s tests -v
       - name: Install Blender and FFmpeg
         run: |
           sudo apt-get update
