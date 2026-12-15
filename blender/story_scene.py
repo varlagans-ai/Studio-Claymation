@@ -21,33 +21,84 @@ CAMERA_ASPECT = 9.0 / 16.0
 ANIMATION_RIGS = {}
 
 
-def clay(name, color, roughness=0.94, bump_strength=0.12):
+def clay(name, color, roughness=0.94, bump_strength=0.14):
+    """Layered, slightly translucent plasticine with fine pores and broad color variation."""
     material = bpy.data.materials.new(name)
     material.diffuse_color = (*color, 1)
     material.use_nodes = True
-    shader = material.node_tree.nodes.get("Principled BSDF")
+    nodes = material.node_tree.nodes
+    links = material.node_tree.links
+    shader = nodes.get("Principled BSDF")
     shader.inputs["Base Color"].default_value = (*color, 1)
     shader.inputs["Roughness"].default_value = roughness
-    noise = material.node_tree.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 38
-    noise.inputs["Detail"].default_value = 3
-    bump = material.node_tree.nodes.new("ShaderNodeBump")
+    if shader.inputs.get("Subsurface Weight"):
+        shader.inputs["Subsurface Weight"].default_value = 0.045
+
+    fine_noise = nodes.new("ShaderNodeTexNoise")
+    fine_noise.inputs["Scale"].default_value = 44
+    fine_noise.inputs["Detail"].default_value = 3.5
+    fine_noise.inputs["Roughness"].default_value = 0.72
+    bump = nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = bump_strength
-    bump.inputs["Distance"].default_value = 0.015
-    material.node_tree.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-    material.node_tree.links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+    bump.inputs["Distance"].default_value = 0.012
+    links.new(fine_noise.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+
+    broad_noise = nodes.new("ShaderNodeTexNoise")
+    broad_noise.inputs["Scale"].default_value = 4.5
+    broad_noise.inputs["Detail"].default_value = 2.0
+    broad_noise.inputs["Roughness"].default_value = 0.78
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.18
+    ramp.color_ramp.elements[0].color = (*(channel * 0.86 for channel in color), 1)
+    ramp.color_ramp.elements[1].position = 0.82
+    ramp.color_ramp.elements[1].color = (*(min(1.0, channel * 1.08) for channel in color), 1)
+    links.new(broad_noise.outputs["Fac"], ramp.inputs["Fac"])
+    links.new(ramp.outputs["Color"], shader.inputs["Base Color"])
     return material
 
 
-def ball(name, location, scale, material):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, location=location)
+def ball(name, location, scale, material, segments=32, ring_count=20, subdivision=0):
+    bpy.ops.mesh.primitive_uv_sphere_add(
+        segments=segments,
+        ring_count=ring_count,
+        location=location,
+    )
     obj = bpy.context.object
     obj.name = name
     obj.scale = scale
     obj.data.materials.append(material)
     bpy.ops.object.shade_smooth()
+    if subdivision:
+        smooth = obj.modifiers.new("Sculpted clay surface", "SUBSURF")
+        smooth.levels = subdivision
+        smooth.render_levels = subdivision
     return obj
 
+
+def capsule(name, start, end, radius, material, end_radius=None):
+    """Rounded tapered clay limb segment."""
+    a = Vector(start)
+    b = Vector(end)
+    direction = b - a
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=40,
+        radius1=radius,
+        radius2=radius if end_radius is None else end_radius,
+        depth=direction.length,
+        location=(a + b) / 2,
+    )
+    obj = bpy.context.object
+    obj.name = name
+    obj.rotation_mode = "QUATERNION"
+    obj.rotation_quaternion = direction.to_track_quat("Z", "Y")
+    obj.data.materials.append(material)
+    bpy.ops.object.shade_smooth()
+    bevel = obj.modifiers.new("Rounded clay segment", "BEVEL")
+    bevel.width = min(radius * 0.48, 0.085)
+    bevel.segments = 5
+    obj.modifiers.new("Weighted clay normals", "WEIGHTED_NORMAL")
+    return obj
 
 def block(name, location, dimensions, material, bevel=0.035):
     bpy.ops.mesh.primitive_cube_add(size=1, location=location)
@@ -167,9 +218,12 @@ def pivot_for_parts(name, root, location, objects):
 
 
 def human_actor(character, index, root, materials):
+    """Build a sculpted human with distinct clay volumes and animation-safe joints."""
     cid = character["id"]
     profile = (character.get("visual_profile") or "").lower()
     skin, hair, dark, cream, blue, accent, eye_white = materials
+    iris = clay(cid + "_warm_iris", (.16, .075, .038), .66, .035)
+    seam = clay(cid + "_fabric_seams", (.18, .17, .16), .98, .035)
 
     if "hoodie hitam" in profile or cid.lower() == "raka":
         top = dark
@@ -184,7 +238,6 @@ def human_actor(character, index, root, materials):
         top = clay(cid + "_green_cloth", (.10, .27, .12), .97)
         pants = dark
     else:
-        # Stable, readable clothing variation without depending on Python hash randomization.
         palette = [(.20, .30, .42), (.38, .19, .13), (.20, .34, .24), (.38, .29, .14)]
         rgb = palette[sum(ord(ch) for ch in cid) % len(palette)]
         top = clay(cid + "_clothing", rgb, .97)
@@ -209,80 +262,234 @@ def human_actor(character, index, root, materials):
         head_parts.append(obj)
         return obj
 
-    add(ball(cid + "_torso", (0, 0, 1.18), (.43, .31, .62), top))
-    # Small neck tucked into the clothing.
-    add(ball(cid + "_neck", (0, -.015, 1.77), (.16, .16, .20), skin))
-    add_head(ball(cid + "_head", (0, -.045, 2.08), (.39, .34, .46), skin))
+    # Rounded torso with a separate neck, shoulders, and visible handmade garment details.
+    add(ball(cid + "_torso", (0, 0, 1.20), (.48, .34, .65), top,
+             segments=64, ring_count=40, subdivision=1))
+    add(ball(cid + "_neck", (0, -.015, 1.78), (.17, .17, .20), skin,
+             segments=40, ring_count=28, subdivision=1))
+    add(curve_tube(cid + "_collar_seam",
+                   [(-.18, -.305, 1.73), (0, -.35, 1.66), (.18, -.305, 1.73)],
+                   .014, seam))
+    add(curve_tube(cid + "_shirt_fold_left",
+                   [(-.31, -.285, 1.48), (-.22, -.33, 1.34), (-.12, -.325, 1.25)],
+                   .010, seam))
+    add(curve_tube(cid + "_shirt_fold_right",
+                   [(.31, -.285, 1.48), (.22, -.33, 1.34), (.12, -.325, 1.25)],
+                   .010, seam))
+
+    arm_groups = []
+    leg_groups = []
     for side in (-1, 1):
-        add_head(ball(cid + "_ear", (side*.385, -.04, 2.09), (.095, .10, .14), skin))
-        eye_white_obj = add_head(ball(cid + "_eye_white", (side*.145, -.355, 2.13), (.075, .035, .095), eye_white))
-        pupil_obj = add_head(ball(cid + "_pupil", (side*.145, -.386, 2.13), (.032, .018, .050), dark))
-        glint_obj = add_head(ball(cid + "_eye_glint", (side*.13, -.402, 2.16), (.014, .009, .018), eye_white))
-        eye_objects.extend([eye_white_obj, pupil_obj, glint_obj])
-        brow = ball(cid + "_eyebrow", (side*.145, -.36, 2.30), (.105, .035, .028), hair)
-        brow.rotation_euler[1] = side * .08
-        add(brow)
-        brow_objects.append(brow)
-        arm_obj = add(ball(cid + "_arm", (side*.49, -.015, 1.23), (.16, .19, .43), top))
-        hand_obj = add(ball(cid + "_hand", (side*.51, -.045, .82), (.12, .13, .13), skin))
-        leg_obj = add(ball(cid + "_leg", (side*.19, .02, .40), (.17, .20, .38), pants))
-        shoe_obj = add(ball(cid + "_shoe", (side*.19, -.12, .14), (.20, .29, .12), dark))
-        arm_pivots.append(pivot_for_parts(cid + ("_right_arm_joint" if side > 0 else "_left_arm_joint"), root, (side*.43, -.015, 1.58), [arm_obj, hand_obj]))
+        shoulder = add(ball(cid + "_shoulder", (side*.40, 0, 1.62),
+                            (.245, .285, .255), top,
+                            segments=40, ring_count=28, subdivision=1))
+        sleeve = add(capsule(cid + "_sleeve",
+                             (side*.43, -.005, 1.66),
+                             (side*.52, -.045, 1.02),
+                             .185, top, .145))
+        cuff = add(ball(cid + "_cuff", (side*.52, -.045, .99),
+                        (.155, .17, .105), dark,
+                        segments=32, ring_count=20, subdivision=1))
+        hand = add(ball(cid + "_hand", (side*.53, -.065, .84),
+                        (.135, .14, .145), skin,
+                        segments=40, ring_count=28, subdivision=1))
+        fingers = []
+        for finger_index in range(4):
+            offset = (finger_index - 1.5) * .055
+            finger = add(capsule(
+                cid + "_finger",
+                (side*.53 + offset, -.16, .83),
+                (side*.53 + offset + side*.012, -.165, .76),
+                .027, skin, .022,
+            ))
+            fingers.append(finger)
+        arm_groups.append([shoulder, sleeve, cuff, hand] + fingers)
+        arm_pivots.append(pivot_for_parts(
+            cid + ("_right_arm_joint" if side > 0 else "_left_arm_joint"),
+            root, (side*.43, -.005, 1.60), arm_groups[-1],
+        ))
         arm_sides.append(side)
-        leg_pivots.append(pivot_for_parts(cid + ("_right_leg_joint" if side > 0 else "_left_leg_joint"), root, (side*.19, .02, .66), [leg_obj, shoe_obj]))
+
+        leg = add(capsule(
+            cid + "_leg",
+            (side*.19, .02, .78),
+            (side*.19, .015, .23),
+            .18, pants, .145,
+        ))
+        knee = add(ball(cid + "_knee", (side*.19, -.015, .42),
+                        (.17, .19, .17), pants,
+                        segments=32, ring_count=20, subdivision=1))
+        shoe = add(ball(cid + "_shoe", (side*.19, -.12, .14),
+                        (.205, .29, .13), dark,
+                        segments=40, ring_count=28, subdivision=1))
+        toe = add(ball(cid + "_shoe_toe", (side*.19, -.31, .15),
+                       (.15, .13, .09), top,
+                       segments=32, ring_count=20, subdivision=1))
+        sole = add(curve_tube(
+            cid + "_shoe_sole",
+            [(side*.19-.16, -.29, .065), (side*.19, -.40, .065),
+             (side*.19+.16, -.29, .065)],
+            .012, seam,
+        ))
+        leg_groups.append([leg, knee, shoe, toe, sole])
+        leg_pivots.append(pivot_for_parts(
+            cid + ("_right_leg_joint" if side > 0 else "_left_leg_joint"),
+            root, (side*.19, .02, .67), leg_groups[-1],
+        ))
         leg_sides.append(side)
-    add_head(ball(cid + "_nose", (0, -.39, 2.04), (.055, .055, .065), skin))
-    add_head(curve_tube(cid + "_smile", [(-.085, -.382, 1.91), (0, -.395, 1.89), (.085, -.382, 1.91)], .012, accent))
-    open_mouth = add_head(ball(cid + "_mouth_open", (0, -.405, 1.90), (.045, .018, .004), dark))
 
-    # Overalls are a separate front bib and straps over a cream shirt.
-    if "overall biru" in profile or "overalls" in profile:
-        add(ball(cid + "_overall_bib", (0, -.315, 1.30), (.275, .065, .30), blue))
-        for side in (-1, 1):
-            strap = block(
-                cid + "_overall_strap",
-                (side*.19, -.30, 1.58),
-                (.085, .055, .42),
-                blue,
-                .025,
-            )
-            add(strap)
-            add(ball(cid + "_overall_button", (side*.19, -.345, 1.43), (.035, .018, .035), accent))
-        add(ball(cid + "_overall_pocket", (0, -.375, 1.25), (.105, .018, .09), accent))
+    # Sculpted face: cheek volume, eye sockets, layered irises, nose bridge and mouth.
+    add_head(ball(cid + "_head", (0, -.045, 2.17), (.45, .38, .51), skin,
+                  segments=72, ring_count=48, subdivision=1))
+    for side in (-1, 1):
+        add_head(ball(cid + "_ear", (side*.435, -.045, 2.16),
+                      (.105, .115, .155), skin,
+                      segments=40, ring_count=28, subdivision=1))
+        add_head(ball(cid + "_ear_inner", (side*.46, -.135, 2.16),
+                      (.048, .025, .085), accent))
+        add_head(ball(cid + "_cheek_volume", (side*.265, -.315, 2.02),
+                      (.185, .105, .145), skin,
+                      segments=40, ring_count=28, subdivision=1))
+        add_head(ball(cid + "_cheek_blush", (side*.27, -.407, 2.015),
+                      (.075, .014, .038), accent))
+        socket = add_head(ball(cid + "_eye_socket", (side*.16, -.397, 2.255),
+                               (.132, .060, .15), skin))
+        eye_white_obj = add_head(ball(cid + "_eye_white", (side*.16, -.443, 2.255),
+                                      (.091, .044, .112), eye_white,
+                                      segments=40, ring_count=28, subdivision=1))
+        iris_obj = add_head(ball(cid + "_iris", (side*.16 + side*.012, -.481, 2.252),
+                                 (.052, .025, .071), iris))
+        pupil_obj = add_head(ball(cid + "_pupil", (side*.16 + side*.012, -.501, 2.252),
+                                  (.027, .014, .043), dark))
+        glint_obj = add_head(ball(cid + "_eye_glint", (side*.145, -.515, 2.282),
+                                  (.017, .009, .020), eye_white))
+        eye_objects.extend([eye_white_obj, iris_obj, pupil_obj, glint_obj])
+        brow = ball(cid + "_eyebrow", (side*.16, -.435, 2.455),
+                    (.15, .052, .043), hair,
+                    segments=40, ring_count=28, subdivision=1)
+        brow.rotation_euler[1] = side * .10
+        add_head(brow)
+        brow_objects.append(brow)
 
+    add_head(ball(cid + "_nose_bridge", (0, -.414, 2.16),
+                  (.075, .065, .12), skin,
+                  segments=40, ring_count=28, subdivision=1))
+    add_head(ball(cid + "_nose_tip", (0, -.466, 2.105),
+                  (.082, .075, .064), skin,
+                  segments=40, ring_count=28, subdivision=1))
+    add_head(curve_tube(
+        cid + "_smile",
+        [(-.115, -.445, 1.975), (0, -.47, 1.95), (.115, -.445, 1.975)],
+        .014, dark,
+    ))
+    open_mouth = add_head(ball(cid + "_mouth_open", (0, -.458, 1.95),
+                               (.045, .018, .006), dark))
+
+    # Hair is built from many separate hand-rolled curls, not a smooth helmet.
+    add_head(ball(cid + "_hair_underlayer", (0, .025, 2.61),
+                  (.49, .405, .285), hair,
+                  segments=56, ring_count=36, subdivision=1))
     if "hoodie hitam" in profile or cid.lower() == "raka":
-        # A hood rim, pocket and seam details distinguish the locked black-hoodie character.
-        add(ball(cid + "_hood_back", (0, .20, 1.82), (.36, .22, .34), dark))
-        add(ball(cid + "_hood_opening", (0, -.31, 1.82), (.25, .045, .13), hair))
-        add(ball(cid + "_hoodie_pocket", (0, -.315, 1.12), (.23, .035, .12), dark))
+        for row in range(6):
+            count = 19 if row < 4 else 14
+            ring_x = .445 - row * .018
+            ring_y = .355 - row * .018
+            z = 2.70 + row * .055
+            for curl_index in range(count):
+                angle = math.tau * curl_index / count
+                x = math.cos(angle) * ring_x
+                y = .02 + math.sin(angle) * ring_y
+                if y < -.18 and row < 4:
+                    continue
+                radius = random.uniform(.078, .108)
+                add_head(ball(
+                    cid + "_curl",
+                    (x, y, z + random.uniform(-.025, .025)),
+                    (radius*1.05, radius*.92, radius),
+                    hair, segments=24, ring_count=16,
+                ))
+        for fringe_index in range(11):
+            x = -.40 + fringe_index * .08
+            add_head(ball(
+                cid + "_curly_fringe",
+                (x, -.335, 2.77 + random.uniform(-.035, .035)),
+                (.078, .075, .105), hair,
+                segments=24, ring_count=16,
+            ))
+        for side in (-1, 1):
+            add_head(ball(cid + "_side_lock", (side*.405, -.015, 2.31),
+                          (.12, .19, .32), hair))
+    else:
+        # Shoulder-length hair is visible from the front and rear silhouette.
+        add_head(ball(cid + "_long_hair_back", (0, .16, 2.18),
+                      (.445, .285, .49), hair,
+                      segments=48, ring_count=32, subdivision=1))
+        for side in (-1, 1):
+            add_head(ball(cid + "_long_hair_side", (side*.355, .045, 2.08),
+                          (.145, .205, .50), hair,
+                          segments=40, ring_count=28, subdivision=1))
+        for fringe_index in range(11):
+            x = (fringe_index - 5) * .078
+            add_head(ball(cid + "_hair_fringe", (x, -.335, 2.58),
+                          (.073, .075, .105), hair,
+                          segments=24, ring_count=16))
+
+    # Outfit-specific detail layers remain attached to the body, not the head.
+    if "overall biru" in profile or "overalls" in profile:
+        add(ball(cid + "_overall_bib", (0, -.315, 1.30),
+                 (.29, .065, .31), blue,
+                 segments=48, ring_count=32, subdivision=1))
+        for side in (-1, 1):
+            add(block(
+                cid + "_overall_strap",
+                (side*.19, -.305, 1.57),
+                (.09, .06, .43), blue, .028,
+            ))
+            add(ball(cid + "_overall_button", (side*.19, -.348, 1.42),
+                     (.035, .02, .035), accent))
+            add(curve_tube(
+                cid + "_overall_stitch",
+                [(side*.15, -.344, 1.37), (side*.15, -.345, 1.55)],
+                .006, cream,
+            ))
+        add(ball(cid + "_overall_pocket", (0, -.379, 1.25),
+                 (.115, .024, .095), blue))
+        add(curve_tube(
+            cid + "_overall_pocket_seam",
+            [(-.10, -.397, 1.28), (0, -.402, 1.19), (.10, -.397, 1.28)],
+            .008, cream,
+        ))
+    elif "hoodie hitam" in profile or cid.lower() == "raka":
+        add(ball(cid + "_hood_back", (0, .20, 1.84),
+                 (.38, .24, .35), dark,
+                 segments=48, ring_count=32, subdivision=1))
+        add(ball(cid + "_hood_opening", (0, -.31, 1.83),
+                 (.27, .055, .14), hair))
+        add(ball(cid + "_hoodie_pocket", (0, -.333, 1.16),
+                 (.28, .045, .15), dark))
+        add(curve_tube(
+            cid + "_hoodie_pocket_seam",
+            [(-.25, -.36, 1.22), (-.20, -.38, 1.08),
+             (.20, -.38, 1.08), (.25, -.36, 1.22)],
+            .010, seam,
+        ))
         for side in (-1, 1):
             add(curve_tube(
                 cid + "_drawstring",
-                [(side*.08, -.34, 1.76), (side*.10, -.36, 1.52), (side*.10, -.36, 1.43)],
-                .010,
-                cream,
+                [(side*.09, -.35, 1.78), (side*.11, -.37, 1.55),
+                 (side*.11, -.37, 1.43)],
+                .012, cream,
             ))
 
-    # Curly fringe and side locks are identity cues for Raka; longer hair for Sari.
-    if "hoodie hitam" in profile or cid.lower() == "raka":
-        add_head(ball(cid + "_hair_cap", (0, .005, 2.43), (.43, .37, .24), hair))
-        for row in range(3):
-            count = 11 if row < 2 else 7
-            for j in range(count):
-                x = (j - (count - 1) / 2) * .073
-                y = -.23 + row * .15
-                add_head(ball(cid + "_curl", (x, y, 2.43 + row*.045), (.070, .075, .082), hair))
-    else:
-        add_head(ball(cid + "_hair_cap", (0, .025, 2.42), (.42, .37, .22), hair))
-        if "sebahu" in profile or "bahu" in profile or "panjang" in profile:
-            for side in (-1, 1):
-                add_head(ball(cid + "_long_hair", (side*.31, .015, 2.08), (.13, .22, .48), hair))
-        for j in range(9):
-            x = (j - 4) * .085
-            add_head(ball(cid + "_fringe", (x, -.29, 2.40), (.07, .07, .10), hair))
-    head_pivot = pivot_for_parts(cid + "_head_joint", root, (0, -.045, 2.08), head_parts)
+    # A stable rig contract lets every character continue to use story-driven acting.
+    head_pivot = pivot_for_parts(
+        cid + "_head_joint", root, (0, -.045, 2.17), head_parts,
+    )
     brow_pivots = [
-        pivot_for_parts(cid + ("_right_brow_joint" if side > 0 else "_left_brow_joint"), head_pivot, (side*.145, -.315, .22), [brow])
+        pivot_for_parts(
+            cid + ("_right_brow_joint" if side > 0 else "_left_brow_joint"),
+            head_pivot, (side*.16, -.39, .285), [brow],
+        )
         for side, brow in zip((-1, 1), brow_objects)
     ]
     ANIMATION_RIGS[cid] = {
@@ -296,8 +503,10 @@ def human_actor(character, index, root, materials):
         "leg_sides": leg_sides,
         "eyes": eye_objects,
     }
+    root["visual_style"] = "sculpted_3d_plasticine_v3"
+    root["visual_detail_count"] = len(parts)
+    root["curl_count"] = sum(1 for obj in head_parts if "_curl" in obj.name)
     return parts
-
 
 def cat_actor(character, root, materials):
     cid = character["id"]
@@ -333,9 +542,9 @@ def cat_actor(character, root, materials):
         head_parts.append(obj)
         return obj
 
-    add(ball(cid + "_body", (0, .035, .72), (.43, .35, .47), orange))
-    add(ball(cid + "_chest", (0, -.22, .78), (.27, .15, .30), cream))
-    add_head(ball(cid + "_head", (0, -.075, 1.32), (.39, .33, .35), orange))
+    add(ball(cid + "_body", (0, .035, .72), (.45, .37, .49), orange, segments=64, ring_count=40, subdivision=1))
+    add(ball(cid + "_chest", (0, -.22, .78), (.29, .17, .32), cream, segments=48, ring_count=32, subdivision=1))
+    add_head(ball(cid + "_head", (0, -.075, 1.32), (.41, .35, .38), orange, segments=64, ring_count=40, subdivision=1))
     for side in (-1, 1):
         ear = add_head(ball(cid + "_ear", (side*.25, -.04, 1.61), (.14, .12, .22), orange))
         inner_ear = add_head(ball(cid + "_ear_inner", (side*.26, -.145, 1.62), (.075, .025, .12), pink))
@@ -447,6 +656,38 @@ def make_scene_props(location, scene_id, start, end, materials):
             add(block(scene_id + "_fence_post", (x, 1.30, 1.12), (.12, .15, 2.20), wood, .025))
         for z in (.55, 1.45):
             add(block(scene_id + "_fence_rail", (0, 1.30, z), (4.55, .14, .12), wood, .025))
+        for slat_index in range(13):
+            x = -1.92 + slat_index * .32
+            add(block(
+                scene_id + "_fence_slat",
+                (x, 1.29, .98),
+                (.065, .105, .78),
+                wood,
+                .025,
+            ))
+        # Soft clustered foliage gives the background real layered volume.
+        for x, z, size in ((-2.55, .48, .42), (-2.15, .54, .48),
+                           (2.15, .52, .48), (2.55, .45, .40)):
+            add(ball(
+                scene_id + "_leafy_bush",
+                (x, 1.03, z),
+                (size, .34, size*.88),
+                green,
+                segments=40,
+                ring_count=28,
+                subdivision=1,
+            ))
+        # A short path of individually rounded clay pavers anchors the characters.
+        for paver_index, x in enumerate((-1.28, -.78, -.26, .28, .82, 1.34)):
+            paver = block(
+                scene_id + "_garden_paver",
+                (x, -.86 + (paver_index % 2) * .08, .012),
+                (.43, .37, .075),
+                stone,
+                .055,
+            )
+            paver.rotation_euler.z = (paver_index % 3 - 1) * .035
+            add(paver)
         # A small gate gives the opening location a recognizable focal prop.
         if "pintu" in phrase or "gerbang" in phrase:
             add(block(scene_id + "_gate", (0, 1.17, .88), (.90, .12, 1.45), wood, .035))
@@ -633,6 +874,14 @@ def validate_built_scene(scene, timeline, actors, subtitles):
             raise RuntimeError("Character %s is missing its head or eye rig" % cid)
         if kind == "human" and (len(rig.get("arms", [])) != 2 or len(rig.get("legs", [])) != 2 or len(rig.get("brows", [])) != 2 or not rig.get("mouth")):
             raise RuntimeError("Human character %s has an incomplete limb or brow rig" % cid)
+        if kind == "human":
+            root = actors[cid][0]
+            if root.get("visual_style") != "sculpted_3d_plasticine_v3":
+                raise RuntimeError("Human character %s is missing the sculpted 3D visual profile" % cid)
+            if int(root.get("visual_detail_count", 0)) < 55:
+                raise RuntimeError("Human character %s has too few sculpted detail objects" % cid)
+            if cid.lower() == "raka" and int(root.get("curl_count", 0)) < 45:
+                raise RuntimeError("Raka is missing the locked dense curly-hair silhouette")
         if kind == "cat" and (len(rig.get("legs", [])) != 4 or len(rig.get("ears", [])) != 2 or not rig.get("tail") or not rig.get("mouth")):
             raise RuntimeError("Cat character %s has an incomplete paw, ear, tail, or mouth rig" % cid)
     expected_dialogue = sum(
@@ -707,8 +956,14 @@ def build_scene(timeline):
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.film_transparent = False
-    scene.view_settings.view_transform = "Standard"
-    scene.view_settings.look = "Medium High Contrast"
+    available_transforms = {item.identifier for item in scene.view_settings.bl_rna.properties["view_transform"].enum_items}
+    if "AgX" in available_transforms:
+        scene.view_settings.view_transform = "AgX"
+        available_looks = {item.identifier for item in scene.view_settings.bl_rna.properties["look"].enum_items}
+        scene.view_settings.look = "AgX - Medium High Contrast" if "AgX - Medium High Contrast" in available_looks else "Medium High Contrast"
+    else:
+        scene.view_settings.view_transform = "Standard"
+        scene.view_settings.look = "Medium High Contrast"
     os.makedirs(OUT, exist_ok=True)
 
     floor_mat = clay("Warm handmade ground", (.38, .29, .22))
@@ -738,12 +993,12 @@ def build_scene(timeline):
     world = bpy.data.worlds.new("Story warm ambience")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (.20, .17, .13, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = .28
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = .36
     scene.world = world
     for name, location, energy, size, color, target in [
-        ("Soft golden key", (-3, -4, 6), 560, 4, (1, .82, .66), (0, 0, 1.4)),
-        ("Warm rim", (3, 1, 4), 420, 3, (1, .66, .42), (0, 0, 1.5)),
-        ("Face fill", (0, -4, 2.5), 145, 3, (1, .92, .82), (0, 0, 1.7)),
+        ("Soft golden key", (-3, -4, 6), 760, 4.5, (1, .84, .70), (0, 0, 1.4)),
+        ("Warm rim", (3, 1, 4), 560, 3.2, (1, .68, .46), (0, 0, 1.5)),
+        ("Face fill", (0, -4, 2.5), 235, 3.5, (1, .94, .86), (0, 0, 1.7)),
     ]:
         bpy.ops.object.light_add(type="AREA", location=location)
         light = bpy.context.object
