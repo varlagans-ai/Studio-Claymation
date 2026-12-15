@@ -36,6 +36,8 @@ On import:
 
 Generic auto-rigging does not guarantee production-quality deformation for every generated mesh. Inspect front, side, back, and three-quarter poses before using a new character in a finished video. The bundled tabby is a compact stylized scene prototype, not yet a final articulated quadruped rig.
 
+The current renderer includes one built-in miniature-studio environment. The storyboard location string is metadata and does not generate a different set. Any other location is rejected by the production-readiness gate until a corresponding environment asset or builder has been implemented. Props likewise need explicit, non-empty renderable model geometry.
+
 ## CI and validation
 
 The `Render Claymation` workflow runs the Python test suite, Blender model-import smoke test, local auto-rig smoke test, built-in prototype-animation smoke test, and a storyboard-driven preview. A full MP4 can be requested through `workflow_dispatch` only after the production-readiness gate passes.
