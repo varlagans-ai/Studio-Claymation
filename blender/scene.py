@@ -461,6 +461,20 @@ def import_storyboard_models(storyboard, project_root, timeline=None):
         if not imported:
             raise RuntimeError(f"Model import produced no objects: {record['id']} ({path})")
 
+        if record["type"] == "prop":
+            geometry_objects = [
+                obj for obj in imported
+                if (
+                    (obj.type == "MESH" and len(obj.data.vertices) > 0 and len(obj.data.polygons) > 0)
+                    or obj.type in {"CURVE", "SURFACE", "META", "FONT"}
+                )
+            ]
+            if not geometry_objects:
+                raise RuntimeError(
+                    f"Prop {record['id']!r} imported no renderable geometry; "
+                    "the model must contain at least one mesh/curve/surface object."
+                )
+
         clay_material_count = apply_clay_finish(imported)
         print(f"Applied tactile clay finish to {clay_material_count} material slot(s) for {record['id']}")
         rigging_report = {"method": "not_applicable", "rigged": False}
