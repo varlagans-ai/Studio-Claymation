@@ -83,6 +83,7 @@ def classify_action(action: str) -> dict[str, bool]:
         "menyentuh", "meraih", "memegang", "merapikan", "reaching", "reaches",
     ) and not ear_action
     crouch = _has(text, "berjongkok", "menunduk", "jongkok", "membungkuk", "mengendap", "crouches", "bends")
+    lower_head = _has(text, "merendahkan kepala", "menundukkan kepala", "menurunkan kepala", "lowers head", "lower head")
     curious = _has(text, "penasaran", "ingin tahu", "mengintip", "heran", "curious")
     happy = _has(text, "tersenyum", "senang", "gembira", "tertawa", "lega", "bahagia", "smiles", "laughs", "happy")
     sad = _has(text, "takut", "khawatir", "sedih", "cemas", "menangis", "crying", "sad", "afraid")
@@ -97,6 +98,7 @@ def classify_action(action: str) -> dict[str, bool]:
         "point": point,
         "reach": reach,
         "crouch": crouch,
+        "lower_head": lower_head,
         "curious": curious,
         "happy": happy,
         "sad": sad,
