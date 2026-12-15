@@ -190,6 +190,10 @@ def man(M):
         stroke("Hood drawstring",[(x+side*.095,-.32,1.94),(x+side*.11,-.37,1.72),(x+side*.12,-.38,1.59)],stitch,.012)
         ball("Drawstring tip",(x+side*.12,-.38,1.57),(.025,.022,.035),stitch,20,12)
 
+    # Keep every facial feature, ear, and curl under one pivot so head acting
+    # never rotates the skin mesh independently from its eyes and hair.
+    head_objects_start = set(bpy.data.objects)
+
     # A tapered jaw and cheek planes give the face a human silhouette.
     head=sculpted_loft("Single tapered sculpted face",(x,-.045,2.55),[
         (-.47,.22,.25,0),(-.39,.32,.30,0),(-.22,.405,.345,0),(.02,.445,.37,0),
@@ -248,6 +252,17 @@ def man(M):
         xx=x-.32+col*.092
         pts=[(xx,-.27,3.12),(xx-.035,-.18,3.19),(xx+.015,-.06,3.22),(xx+.07,.08,3.17),(xx+.10,.16,3.10)]
         stroke("Swept crown clay lock",pts,hair,.050)
+
+    # Use a shared world-space pivot for the complete head assembly.
+    head_objects = set(bpy.data.objects) - head_objects_start
+    head_pivot = bpy.data.objects.new("Hero head pivot", None)
+    bpy.context.scene.collection.objects.link(head_pivot)
+    head_pivot.location = (x, -.02, 2.62)
+    bpy.context.view_layer.update()
+    inverse_pivot = head_pivot.matrix_world.inverted()
+    for part in head_objects:
+        part.parent = head_pivot
+        part.matrix_parent_inverse = inverse_pivot
 
     # Keep the approved human hero separate from the companion for shot-level visibility.
     human_objects = set(bpy.data.objects) - existing_objects
@@ -674,7 +689,7 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
 
             if prototype == "hero":
                 body = bpy.data.objects.get("Unified sculpted hoodie body")
-                head = bpy.data.objects.get("Single tapered sculpted face")
+                head = bpy.data.objects.get("Hero head pivot")
                 if clip == "idle_breathe" and body:
                     _key_object_axis(body, "location", 2, frames, [0, .012, .020, .012, 0])
                 elif clip == "look_to_cat" and head:
