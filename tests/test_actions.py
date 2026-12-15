@@ -11,11 +11,21 @@ class ActorActionTests(unittest.TestCase):
         action = "Raka menyingkap daun dengan hati-hati. Sari berjongkok. Mimi mendekati Kiko, anak kucing kecil yang mengintip dari balik pot, lalu Kiko keluar perlahan."
         self.assertEqual(extract_actor_action(action, "Raka", self.names), "Raka menyingkap daun dengan hati-hati.")
         self.assertEqual(extract_actor_action(action, "Sari", self.names), "Sari berjongkok.")
-        self.assertEqual(extract_actor_action(action, "Mimi", self.names), "Mimi mendekati")
+        self.assertEqual(extract_actor_action(action, "Mimi", self.names), "Mimi mendekati Kiko, anak kucing kecil yang mengintip dari balik pot, lalu")
         self.assertEqual(
             extract_actor_action(action, "Kiko", self.names),
             "Kiko, anak kucing kecil yang mengintip dari balik pot, lalu Kiko keluar perlahan.",
         )
+
+    def test_actor_object_mention_does_not_hide_later_subject_action(self):
+        action = "Kiko berlari kecil keluar dari balik semak dan menghampiri Induk. Induk merendahkan kepala untuk menyentuh dahi Kiko. Mimi duduk dengan tenang di samping mereka."
+        induk_action = extract_actor_action(action, "Induk", self.names)
+        self.assertIn("merendahkan kepala", induk_action)
+        self.assertIn("menyentuh dahi Kiko", induk_action)
+        self.assertNotIn("Mimi duduk", induk_action)
+        kiko_action = extract_actor_action(action, "Kiko", self.names)
+        self.assertIn("berlari kecil", kiko_action)
+        self.assertNotIn("Induk merendahkan", kiko_action)
 
     def test_group_action_is_shared_when_actor_is_not_named(self):
         action = "Ketiganya berhenti saat mendengar suara dari kebun; Mimi mengangkat telinga dan menoleh."
