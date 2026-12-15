@@ -23,7 +23,21 @@ The data layer validates shot descriptions, character IDs and descriptions, loca
 
 ## Rendering
 
-The current Blender scene in `blender/scene.py` is still a prototype scene, not yet a fully storyboard-driven character/prop generator. The storyboard camera/timeline connection is an early integration step only. Character descriptions, props, locations, and action text are not yet converted into generated 3D assets or rigged performances; reusable character, prop, environment, rig, and action builders remain active work.
+The default storyboard is a free, offline demonstration using two bundled scene prototypes:
+- `hero`: the young man with thick dark curls and a black hoodie.
+- `orange_tabby`: the chubby orange striped cat.
+
+Their visual assets are constructed locally in `blender/scene.py`. The supported built-in motion clips are `idle_breathe`, `look_to_cat`, `head_nod`, `cat_idle`, `cat_tail_sway`, `cat_blink`, and `cat_bounce`. Storyboard shot ranges drive prototype visibility, character keyframes, and camera framing. No external API key is needed for this sample.
+
+The built-in action clips are deliberately bounded blocking performances. Arbitrary natural-language action descriptions are **not** automatically converted into arbitrary acting; use one of the supported `animation_clip` names, or supply a model with a matching animation action. The cat prototype is a compact stylized scene model, not yet a production quadruped mesh with a fully articulated rig.
+
+Run the automated Python tests locally with:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+GitHub Actions runs the Python tests, Blender auto-rig smoke test, built-in prototype animation smoke test, and a rendered preview on pushes to the development branch. A full MP4 can be requested from the `Render Claymation` workflow after the production-readiness gate passes.
 
 Run the automated storyboard tests locally with:
 
@@ -74,8 +88,8 @@ After generating a model, reference its repository-relative path from the matchi
 
 A generated or supplied static character GLB does not need a separate cloud auto-rig service. During Blender import, unrigged character meshes are measured, classified by body shape, fitted with a generic FK skeleton, and skinned locally using the vendored Blender character pipeline. Existing armatures and their mesh-parent relationships are preserved. The pipeline reports bone count, weighting method, and unweighted vertices; a failed rig check stops the character import instead of silently producing an unanimated asset.
 
-This local stage does not create acting by itself. Storyboard actions still need to be mapped to compatible animation clips or generated motion before a full MP4 can pass the production gate.
+This local stage does not create acting by itself for arbitrary imported characters. Imported models must contain a matching animation action, or a future retargeting/motion stage must provide one. The bundled `hero` and `orange_tabby` prototypes instead use the local action clips listed above.
 
 ## Production-readiness gate
 
-The GitHub Actions push preview is explicitly a **prototype preview**. It is not proof that storyboard assets or acting have been generated. Full MP4 rendering is fail-closed: every character/prop must reference a valid repository model file, and every storyboard action must bind an `animation_clip`. Until the model-generation and rig/action compiler stages are connected and visually validated, the full render is intentionally blocked rather than exporting a misleading static/prototype video. The optional three.ws generation step runs only when manually requested; its Cloudflare 403 response is not swallowed.
+The GitHub Actions push preview is still labelled a **prototype preview**. A full MP4 is allowed only when each character uses either a supported built-in prototype or a valid repository model file, each prop has a valid model file, and each action binds a compatible `animation_clip`. The gate rejects unknown prototype names, unsupported built-in clips, missing models, and unsafe file paths. It cannot prove artistic quality; every new model/animation still needs visual inspection. The optional three.ws generation step runs only when manually requested and requires the user's own free-account key; no key is embedded in the repository.
