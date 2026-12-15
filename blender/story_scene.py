@@ -5,8 +5,14 @@ import math
 import os
 import random
 import re
+import sys
 import textwrap
 from mathutils import Vector
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from studio.actions import classify_action, extract_actor_action
 
 random.seed(29)
 TIMELINE = os.environ.get("STUDIO_TIMELINE", "output/story_timeline.json")
@@ -422,7 +428,7 @@ def active_character_positions(active_ids, actor_records):
     }
 
 
-def animate_actor(root, cid, character_names, action, start, mid, end, target_x, slot):
+def animate_actor(root, cid, character_names, action, start, mid, end, target_x, slot, dialogue_text=""):
     base_scale = root.scale.copy()
     root.location = (target_x, 0, 0)
     root.rotation_euler = (0, 0, 0)
@@ -430,49 +436,49 @@ def animate_actor(root, cid, character_names, action, start, mid, end, target_x,
     root.keyframe_insert(data_path="location", frame=start)
     root.keyframe_insert(data_path="rotation_euler", frame=start)
     root.keyframe_insert(data_path="scale", frame=start)
-    lowered = action.lower()
-    name = character_names[cid].lower()
-    name_pos = lowered.find(name)
-    relevant = lowered[name_pos:name_pos + 70] if name_pos >= 0 else lowered
-    group_motion = any(word in lowered for word in ("ketiganya", "semuanya", "mereka berjalan"))
-    motion_text = relevant if name_pos >= 0 else (lowered if group_motion else "")
-    if any(word in motion_text for word in ("berjalan", "melangkah", "mendekat", "maju", "mendekati", "keluar", "mengintip")):
+
+    motion_text = extract_actor_action(action, character_names[cid], list(character_names.values()))
+    cues = classify_action(motion_text + " " + dialogue_text)
+    if cues["walk"]:
         movement = .30
-    elif any(word in motion_text for word in ("mundur", "menjauh")):
+    elif cues["retreat"]:
         movement = -.28
     else:
         movement = .035 if slot % 2 == 0 else -.035
     root.location = (target_x + movement, 0, .035)
-    if any(word in motion_text for word in ("menoleh", "melihat", "menatap")):
+    if cues["turn"] or cues["listen"]:
         root.rotation_euler.z = -.13 if slot % 2 == 0 else .13
-    if any(word in motion_text for word in ("berjongkok", "menunduk", "jongkok")):
+    if cues["crouch"]:
         root.scale.z = base_scale.z * .82
     root.keyframe_insert(data_path="location", frame=mid)
     root.keyframe_insert(data_path="rotation_euler", frame=mid)
     root.keyframe_insert(data_path="scale", frame=mid)
 
-    # Animate articulated limbs and cat tails using deterministic story-action cues.
+    # Deterministic actor-specific body motion, with dialogue available for mouth cues.
     rig = ANIMATION_RIGS.get(cid, {})
     span = max(1, end - start)
-    walking = any(word in motion_text for word in ("berjalan", "melangkah", "mendekat", "maju", "mendekati", "keluar"))
-    waving = any(word in motion_text for word in ("melambai", "melambaikan tangan"))
-    reaching = any(word in motion_text for word in ("menyingkap", "mengangkat", "mengambil", "membantu", "menolong", "menyentuh", "menunjuk", "berjongkok", "menunduk"))
-    sample_frames = sorted({start + round(span * fraction) for fraction in (0, .125, .25, .375, .5, .625, .75, .875, 1)})
+    sample_frames = sorted({
+        start + round(span * fraction)
+        for fraction in (0, .125, .25, .375, .5, .625, .75, .875, 1)
+    })
+    walking = cues["walk"] or cues["retreat"]
+    waving = cues["wave"]
+    reaching = cues["reach"] or cues["point"]
 
-    for pivots, sides, is_arm in (
-        (rig.get("arms", []), rig.get("arm_sides", []), True),
-        (rig.get("legs", []), rig.get("leg_sides", []), False),
+    for pivots, sides, is_arm, offsets in (
+        (rig.get("arms", []), rig.get("arm_sides", []), True, []),
+        (rig.get("legs", []), rig.get("leg_sides", []), False, rig.get("leg_offsets", [])),
     ):
-        for pivot, side in zip(pivots, sides):
+        for index, (pivot, side) in enumerate(zip(pivots, sides)):
+            offset = offsets[index] if index < len(offsets) else (0 if side < 0 else math.pi)
             for frame in sample_frames:
                 t = (frame - start) / span
+                pulse = math.sin(math.pi * t)
                 pivot.rotation_euler = (0.0, 0.0, 0.0)
                 if walking:
-                    phase = math.tau * 2.0 * t + (0 if side < 0 else math.pi)
-                    if is_arm:
-                        pivot.rotation_euler[0] = 0.38 * math.sin(phase)
-                    else:
-                        pivot.rotation_euler[0] = 0.52 * math.sin(phase)
+                    phase = math.tau * 2.0 * t + offset
+                    amplitude = .38 if is_arm else (.25 if rig.get("tail") else .52)
+                    pivot.rotation_euler[0] = amplitude * math.sin(phase)
                 elif is_arm and reaching and side > 0:
                     lift = math.sin(math.pi * min(1.0, max(0.0, t / .35))) if t < .35 else (1.0 if t < .78 else max(0.0, (1.0 - t) / .22))
                     pivot.rotation_euler[1] = -side * 0.82 * lift
@@ -480,24 +486,59 @@ def animate_actor(root, cid, character_names, action, start, mid, end, target_x,
                         pivot.rotation_euler[0] = 0.24 * math.sin(math.tau * 3.0 * t) * lift
                 pivot.keyframe_insert(data_path="rotation_euler", frame=frame)
 
+    head = rig.get("head")
+    if head:
+        for frame in sample_frames:
+            t = (frame - start) / span
+            pulse = math.sin(math.pi * t)
+            yaw = (0.22 if slot % 2 == 0 else -0.22) * pulse if cues["turn"] or cues["listen"] else 0.0
+            roll = (0.12 if slot % 2 == 0 else -0.12) * pulse if cues["curious"] else 0.0
+            pitch = -0.10 * pulse if cues["surprised"] else (0.08 * pulse if cues["sad"] else (-0.045 * pulse if cues["happy"] else 0.0))
+            head.rotation_euler = (pitch, yaw, roll)
+            head.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+    for brow in rig.get("brows", []):
+        base_location = brow.location.copy()
+        for frame in sample_frames:
+            t = (frame - start) / span
+            pulse = math.sin(math.pi * t)
+            lift = .045 if cues["surprised"] else (.025 if cues["happy"] else 0.0)
+            brow.location = (base_location.x, base_location.y, base_location.z + lift * pulse)
+            brow.keyframe_insert(data_path="location", frame=frame)
+
     tail = rig.get("tail")
     if tail:
-        for fraction, angle in ((0, 0), (.25, .22), (.5, -.18), (.75, .22), (1, 0)):
-            tail.rotation_euler = (0, 0, angle)
-            tail.keyframe_insert(data_path="rotation_euler", frame=start + round(span * fraction))
+        for frame in sample_frames:
+            t = (frame - start) / span
+            amplitude = .22 if cues["walk"] or cues["curious"] or cues["happy"] else .10
+            tail.rotation_euler = (0, 0, amplitude * math.sin(math.tau * 2.0 * t))
+            tail.keyframe_insert(data_path="rotation_euler", frame=frame)
 
-    # Small natural blinks keep faces from looking completely static.
+    mouth = rig.get("mouth")
+    if mouth:
+        base_mouth_scale = mouth.scale.copy()
+        if cues["meow"] or dialogue_text:
+            for fraction, amount in ((0, .15), (.20, 1.0), (.42, .15), (.62, 1.0), (.82, .15), (1, .15)):
+                frame = start + round(span * fraction)
+                mouth.scale = (base_mouth_scale.x, base_mouth_scale.y, max(.001, base_mouth_scale.z * amount))
+                mouth.keyframe_insert(data_path="scale", frame=frame)
+        else:
+            mouth.scale = base_mouth_scale
+            mouth.keyframe_insert(data_path="scale", frame=start)
+            mouth.keyframe_insert(data_path="scale", frame=end)
+
+    # Two gentle blinks per shot; each eye is parented to its character's head.
     for eye in rig.get("eyes", []):
-        base_scale = eye.scale.copy()
-        eye.scale = base_scale
+        eye_scale = eye.scale.copy()
+        eye.scale = eye_scale
         eye.keyframe_insert(data_path="scale", frame=start)
         for fraction in (.32, .72):
             blink_frame = start + round(span * fraction)
-            eye.scale = (base_scale.x, base_scale.y, base_scale.z * .10)
+            eye.scale = (eye_scale.x, eye_scale.y, eye_scale.z * .10)
             eye.keyframe_insert(data_path="scale", frame=blink_frame)
-            eye.scale = base_scale
+            eye.scale = eye_scale
             eye.keyframe_insert(data_path="scale", frame=min(end, blink_frame + 2))
-        eye.scale = base_scale
+        eye.scale = eye_scale
         eye.keyframe_insert(data_path="scale", frame=end)
 
     root.location = (target_x, 0, 0)
@@ -674,6 +715,7 @@ def build_scene(timeline):
                         end,
                         positions[cid],
                         slot,
+                        " ".join(line["text"] for line in shot.get("dialogue", []) if line["speaker_id"] == cid),
                     )
 
             camera_note = shot["camera"].lower()
