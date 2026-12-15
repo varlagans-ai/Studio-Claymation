@@ -77,6 +77,9 @@ def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
                 continue
             actions.append((shot_index, action, shot_characters[actor]))
 
+    if not assets:
+        errors.append("No character or prop assets are defined.")
+
     for (kind, asset_id), item in sorted(assets.items()):
         prototype = item.get("prototype")
         model_path = item.get("model_path")
