@@ -68,7 +68,7 @@ def classify_action(action: str) -> dict[str, bool]:
     happy = _has(text, "tersenyum", "senang", "gembira", "tertawa", "lega", "bahagia", "smiles", "laughs", "happy")
     sad = _has(text, "takut", "khawatir", "sedih", "cemas", "menangis", "crying", "sad", "afraid")
     surprised = _has(text, "terkejut", "kaget", "terperanjat", "surprised", "startled")
-    meow = _has(text, "mengeong", "meong", "miaw", "miaw", "meows", "meowing")
+    meow = _has(text, "mengeong", "meong", "miaw", "meows", "meowing")
     return {
         "walk": walk,
         "retreat": retreat,
@@ -83,4 +83,5 @@ def classify_action(action: str) -> dict[str, bool]:
         "sad": sad,
         "surprised": surprised,
         "meow": meow,
+        "ear_raise": ear_raise,
     }
