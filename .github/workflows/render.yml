@@ -74,7 +74,7 @@ jobs:
           retention-days: 7
 
       - name: Render full story animation and encode MP4
-        if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/story-engine-foundation')
+        if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/story-engine-foundation' || github.ref == 'refs/heads/feat/character-action-rig-v2'))
         env:
           STUDIO_PREVIEW: "0"
           STUDIO_EEVEE_SAMPLES: "8"
@@ -89,7 +89,7 @@ jobs:
             --output-dir output --video output/studio_claymation.mp4
 
       - name: Upload finished episode MP4
-        if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/story-engine-foundation')
+        if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/story-engine-foundation' || github.ref == 'refs/heads/feat/character-action-rig-v2'))
         uses: actions/upload-artifact@v4
         with:
           name: studio-claymation-video
