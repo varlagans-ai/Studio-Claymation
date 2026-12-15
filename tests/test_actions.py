@@ -23,10 +23,12 @@ class ActorActionTests(unittest.TestCase):
         self.assertIn("merendahkan kepala", induk_action)
         self.assertIn("menyentuh dahi Kiko", induk_action)
         self.assertNotIn("Mimi duduk", induk_action)
+        self.assertFalse(classify_action(induk_action)["walk"])
         self.assertTrue(classify_action(induk_action)["lower_head"])
         kiko_action = extract_actor_action(action, "Kiko", self.names)
         self.assertIn("berlari kecil", kiko_action)
         self.assertNotIn("Induk merendahkan", kiko_action)
+        self.assertFalse(classify_action(kiko_action)["lower_head"])
 
     def test_group_action_is_shared_when_actor_is_not_named(self):
         action = "Ketiganya berhenti saat mendengar suara dari kebun; Mimi mengangkat telinga dan menoleh."
