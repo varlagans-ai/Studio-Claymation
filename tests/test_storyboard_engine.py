@@ -217,6 +217,27 @@ class ModelAssetPipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ModelAssetError, "3 numbers"):
             collect_model_references(self.story)
 
+    def test_rejects_non_finite_transform_values(self):
+        self.story["shots"][0]["characters"][0]["transform"] = {
+            "location": [1, float("nan"), 3]
+        }
+        with self.assertRaisesRegex(ModelAssetError, "must be finite"):
+            collect_model_references(self.story)
+
+    def test_rejects_boolean_transform_values(self):
+        self.story["shots"][0]["characters"][0]["transform"] = {
+            "location": [True, 0, 0]
+        }
+        with self.assertRaisesRegex(ModelAssetError, "must contain numbers"):
+            collect_model_references(self.story)
+
+    def test_rejects_non_positive_scale_values(self):
+        self.story["shots"][0]["characters"][0]["transform"] = {
+            "scale": [1, 0, 1]
+        }
+        with self.assertRaisesRegex(ModelAssetError, "scale values must be positive"):
+            collect_model_references(self.story)
+
     def test_rejects_conflicting_transforms_for_reused_id(self):
         self.story["shots"][1]["characters"][0]["transform"] = {"location": [1, 0, 0]}
         with self.assertRaisesRegex(ModelAssetError, "conflicting transforms"):
