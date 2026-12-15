@@ -77,6 +77,9 @@ scene.frame_set(169)
 assert abs(head_pivot.rotation_euler.x - (-0.10)) < 1e-4, (
     f"Head nod keyframe missing at shot 3 midpoint: {head_pivot.rotation_euler.x}"
 )
+assert head_pivot.rotation_euler.z > 0.24, (
+    f"Head nod lost the direction of the prior look-to-cat action: {head_pivot.rotation_euler.z}"
+)
 assert all(
     abs(eye.scale.z / base_z - 0.10) < 1e-3
     for eye, base_z in zip(eyes, eye_base_z)
