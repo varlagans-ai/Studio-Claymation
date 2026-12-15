@@ -219,6 +219,7 @@ def human_actor(character, index, root, materials):
         leg_sides.append(side)
     add_head(ball(cid + "_nose", (0, -.39, 2.04), (.055, .055, .065), skin))
     add_head(curve_tube(cid + "_smile", [(-.085, -.382, 1.91), (0, -.395, 1.89), (.085, -.382, 1.91)], .012, accent))
+    open_mouth = add_head(ball(cid + "_mouth_open", (0, -.405, 1.90), (.045, .018, .004), dark))
 
     # Overalls are a separate front bib and straps over a cream shirt.
     if "overall biru" in profile or "overalls" in profile:
@@ -273,6 +274,7 @@ def human_actor(character, index, root, materials):
     ANIMATION_RIGS[cid] = {
         "head": head_pivot,
         "brows": brow_pivots,
+        "mouth": open_mouth,
         "arms": arm_pivots,
         "arm_sides": arm_sides,
         "legs": leg_pivots,
@@ -353,7 +355,7 @@ def cat_actor(character, root, materials):
         leg_sides.append(side)
         leg_offsets.append(math.pi if side < 0 else 0.0)
         for j in range(2):
-            add(curve_tube(
+            add_head(curve_tube(
                 cid + "_whisker",
                 [(side*.12, -.43, 1.18-j*.035), (side*.30, -.44, 1.18-j*.055), (side*.40, -.42, 1.16-j*.06)],
                 .006,
@@ -612,7 +614,7 @@ def validate_built_scene(scene, timeline, actors, subtitles):
         rig = ANIMATION_RIGS.get(cid, {})
         if not rig.get("head") or len(rig.get("eyes", [])) < 2:
             raise RuntimeError("Character %s is missing its head or eye rig" % cid)
-        if kind == "human" and (len(rig.get("arms", [])) != 2 or len(rig.get("legs", [])) != 2 or len(rig.get("brows", [])) != 2):
+        if kind == "human" and (len(rig.get("arms", [])) != 2 or len(rig.get("legs", [])) != 2 or len(rig.get("brows", [])) != 2 or not rig.get("mouth")):
             raise RuntimeError("Human character %s has an incomplete limb or brow rig" % cid)
         if kind == "cat" and (len(rig.get("legs", [])) != 4 or len(rig.get("ears", [])) != 2 or not rig.get("tail") or not rig.get("mouth")):
             raise RuntimeError("Cat character %s has an incomplete paw, ear, tail, or mouth rig" % cid)
