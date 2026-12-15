@@ -186,10 +186,10 @@ def _validate_model_container(candidate: Path, project_root: Path) -> None:
             text = candidate.read_text(encoding="utf-8", errors="strict")
         except UnicodeDecodeError as exc:
             raise ModelAssetError(f"OBJ is not valid UTF-8 text: {candidate.name}") from exc
-        vertices = 0
-        faces = 0
+        vertex_count = 0
+        face_count = 0
         material_libraries = []
-        for line in text.splitlines():
+        for line_number, line in enumerate(text.splitlines(), 1):
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
@@ -197,17 +197,53 @@ def _validate_model_container(candidate: Path, project_root: Path) -> None:
                 tokens = shlex.split(stripped)
             except ValueError as exc:
                 raise ModelAssetError(
-                    f"{candidate.name}: invalid quoted OBJ record {stripped!r}"
+                    f"{candidate.name}:{line_number}: invalid quoted OBJ record {stripped!r}"
                 ) from exc
             if not tokens:
                 continue
             if tokens[0] == "v":
-                vertices += 1
+                if len(tokens) < 4:
+                    raise ModelAssetError(
+                        f"{candidate.name}:{line_number}: OBJ vertex needs at least 3 coordinates"
+                    )
+                try:
+                    coordinates = [float(value) for value in tokens[1:4]]
+                except ValueError as exc:
+                    raise ModelAssetError(
+                        f"{candidate.name}:{line_number}: OBJ vertex coordinates must be numeric"
+                    ) from exc
+                if not all(math.isfinite(value) for value in coordinates):
+                    raise ModelAssetError(
+                        f"{candidate.name}:{line_number}: OBJ vertex coordinates must be finite"
+                    )
+                vertex_count += 1
             elif tokens[0] == "f":
-                faces += 1
+                if len(tokens) < 4:
+                    raise ModelAssetError(
+                        f"{candidate.name}:{line_number}: OBJ face needs at least 3 vertices"
+                    )
+                for reference in tokens[1:]:
+                    vertex_token = reference.split("/", 1)[0]
+                    try:
+                        vertex_index = int(vertex_token)
+                    except ValueError as exc:
+                        raise ModelAssetError(
+                            f"{candidate.name}:{line_number}: invalid OBJ face vertex {reference!r}"
+                        ) from exc
+                    if vertex_index == 0:
+                        raise ModelAssetError(
+                            f"{candidate.name}:{line_number}: OBJ face indices cannot be zero"
+                        )
+                    resolved_index = vertex_index if vertex_index > 0 else vertex_count + vertex_index + 1
+                    if resolved_index < 1 or resolved_index > vertex_count:
+                        raise ModelAssetError(
+                            f"{candidate.name}:{line_number}: OBJ face index {vertex_index} "
+                            f"references outside the {vertex_count} vertices defined so far"
+                        )
+                face_count += 1
             elif tokens[0] == "mtllib":
                 material_libraries.extend(tokens[1:])
-        if vertices < 3 or faces < 1:
+        if vertex_count < 3 or face_count < 1:
             raise ModelAssetError(f"{candidate.name}: OBJ must contain vertices and faces")
         for library in material_libraries:
             material_path = _resolve_gltf_resource(candidate, project_root, library)
@@ -228,7 +264,9 @@ def _validate_model_container(candidate: Path, project_root: Path) -> None:
                         f"{candidate.name}: invalid quoted MTL record {stripped!r}"
                     ) from exc
                 if tokens and tokens[0] in {
-                    "map_Ka", "map_Kd", "map_Ks", "map_Bump", "bump",
+                    "map_Ka", "map_Kd", "map_Ks", "map_d", "map_Ke", "map_Ns",
+                    "map_Pr", "map_Pm", "map_Bump", "map_bump", "bump", "norm",
+                    "disp", "decal", "refl",
                 }:
                     if len(tokens) < 2:
                         raise ModelAssetError(
