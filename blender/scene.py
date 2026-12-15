@@ -593,8 +593,12 @@ def apply_storyboard_prototype_assets(storyboard, timeline):
     for shot_index, shot in enumerate(storyboard.get("shots", []), 1):
         for character in shot.get("characters", []):
             prototype = character.get("prototype")
-            if prototype not in used_by_prototype:
+            if not prototype:
                 continue
+            if prototype not in used_by_prototype:
+                raise RuntimeError(
+                    f"Shot {shot_index}: unsupported built-in prototype {prototype!r}."
+                )
             used_by_prototype[prototype].add(shot_index)
             ids_by_prototype.setdefault(prototype, set()).add(str(character["id"]))
 
@@ -610,6 +614,10 @@ def apply_storyboard_prototype_assets(storyboard, timeline):
             obj for obj in bpy.context.scene.objects
             if obj.get("studio_prototype") == prototype
         ]
+        if used_shots and not objects:
+            raise RuntimeError(
+                f"Built-in prototype {prototype!r} was referenced but its scene objects are missing."
+            )
         for obj in objects:
             for frame in sorted(boundaries):
                 active_shot = next(
@@ -682,12 +690,17 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
                     obj for obj in bpy.context.scene.objects
                     if obj.get("studio_prototype") == "orange_tabby"
                 ]
+                if not tagged:
+                    raise RuntimeError("Orange tabby prototype objects are missing.")
                 if clip == "cat_tail_sway":
                     tail = bpy.data.objects.get("Curled tabby tail")
-                    if tail:
-                        _key_object_axis(tail, "location", 0, frames, [0, .055, -.045, .045, 0])
+                    if tail is None:
+                        raise RuntimeError("Orange tabby tail object is missing.")
+                    _key_object_axis(tail, "location", 0, frames, [0, .055, -.045, .045, 0])
                 elif clip == "cat_blink":
                     eyes = [obj for obj in tagged if obj.name.startswith("Cat eye")]
+                    if len(eyes) != 2:
+                        raise RuntimeError(f"Expected two cat eyes for blinking, found {len(eyes)}.")
                     for eye in eyes:
                         _key_object_axis(eye, "scale", 2, frames, [1, 1, .10, 1, 1], multiply=True)
                 elif clip == "cat_bounce":
@@ -695,8 +708,9 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
                         _key_object_axis(obj, "location", 2, frames, [0, .018, .050, .018, 0])
                 elif clip == "cat_idle":
                     tail = bpy.data.objects.get("Curled tabby tail")
-                    if tail:
-                        _key_object_axis(tail, "location", 0, frames, [0, .025, -.020, .025, 0])
+                    if tail is None:
+                        raise RuntimeError("Orange tabby tail object is missing.")
+                    _key_object_axis(tail, "location", 0, frames, [0, .025, -.020, .025, 0])
                 else:
                     raise RuntimeError(
                         f"Unsupported orange_tabby animation {clip!r} in shot {shot_index}."
@@ -717,10 +731,11 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
 
 
 def apply_storyboard_timeline(scene, camera):
-    """Apply storyboard shot timing and camera blocking to the current prototype set.
+    """Compile storyboard timing, built-in prototypes, imported models, and camera blocking.
 
-    Character, prop, and location descriptions remain metadata until dedicated
-    asset builders are connected; this function only controls timeline/camera.
+    Built-in hero/tabby objects and their supported clips are rendered locally.
+    External characters and props need explicit model files; unmodelled scene
+    descriptions remain metadata rather than being silently fabricated.
     """
     tools_dir = str(Path(__file__).resolve().parents[1] / "tools")
     if tools_dir not in sys.path:
