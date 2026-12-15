@@ -8,7 +8,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.model_asset_pipeline import ModelAssetError, resolve_model_file
 
 SUPPORTED_PROTOTYPES = {
     "hero": {"idle_breathe", "look_to_cat", "head_nod"},
@@ -144,6 +148,11 @@ def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
             continue
         if not resolved.is_file() or resolved.stat().st_size < 16:
             errors.append(f"{kind[:-1]} {asset_id}: model file is missing or invalid: {model_path}")
+            continue
+        try:
+            resolve_model_file(root, model_path)
+        except ModelAssetError as exc:
+            errors.append(f"{kind[:-1]} {asset_id}: {exc}")
 
     for shot_index, action, character in actions:
         clip = action.get("animation_clip")
