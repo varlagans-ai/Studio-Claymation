@@ -318,10 +318,61 @@ def auto_rig_imported_character(imported, asset_id):
     second external auto-rig service call and keeps the rig attached to the
     imported mesh hierarchy.
     """
-    if any(obj.type == "ARMATURE" for obj in imported):
-        return imported, {"method": "existing_armature", "rigged": True}
-
+    armatures = [obj for obj in imported if obj.type == "ARMATURE"]
     meshes = [obj for obj in imported if obj.type == "MESH"]
+    if armatures:
+        if len(armatures) != 1:
+            raise RuntimeError(
+                f"Character {asset_id!r} must contain exactly one armature; "
+                f"found {len(armatures)}."
+            )
+        if not meshes:
+            raise RuntimeError(f"Character {asset_id!r} has an armature but no mesh objects.")
+
+        rig = armatures[0]
+        bone_names = {bone.name for bone in rig.data.bones}
+        skinned_meshes = []
+        for mesh in meshes:
+            groups = {group.name: group.index for group in mesh.vertex_groups}
+            matching_groups = set(groups) & bone_names
+            modifiers = [
+                modifier for modifier in mesh.modifiers
+                if modifier.type == "ARMATURE" and modifier.object == rig
+            ]
+            if not modifiers and mesh.parent == rig and matching_groups:
+                modifier = mesh.modifiers.new(
+                    name=f"Validated Armature - {asset_id}", type="ARMATURE"
+                )
+                modifier.object = rig
+                modifiers = [modifier]
+
+            if not modifiers or not matching_groups:
+                continue
+            weighted_group_indices = {groups[name] for name in matching_groups}
+            has_weights = any(
+                assignment.group in weighted_group_indices and assignment.weight > 0
+                for vertex in mesh.data.vertices
+                for assignment in vertex.groups
+            )
+            if has_weights:
+                skinned_meshes.append(mesh)
+
+        if not skinned_meshes:
+            raise RuntimeError(
+                f"Character {asset_id!r} contains an armature, but no mesh has both "
+                "a matching Armature modifier and non-zero vertex weights. "
+                "The model is not actually skinned."
+            )
+        result = {
+            "method": "existing_armature_validated",
+            "rigged": True,
+            "armature_count": 1,
+            "skinned_mesh_count": len(skinned_meshes),
+            "bone_count": len(bone_names),
+        }
+        print("EXISTING_ARMATURE_VALIDATED", asset_id, result)
+        return imported, result
+
     if not meshes:
         raise RuntimeError(f"Character {asset_id!r} has no mesh objects to rig")
 
