@@ -45,6 +45,25 @@ class StoryboardEngineTests(unittest.TestCase):
         with self.assertRaisesRegex(StoryboardError, "camera.movement"):
             validate_storyboard(self.story)
 
+    def test_rejects_non_string_camera_shot_without_type_error(self):
+        self.story["shots"][0]["camera"] = {"shot": {"unsupported": "wide"}}
+        with self.assertRaisesRegex(StoryboardError, "camera.shot"):
+            validate_storyboard(self.story)
+
+    def test_rejects_non_string_camera_movement_without_type_error(self):
+        self.story["shots"][0]["camera"] = {"movement": ["pan"]}
+        with self.assertRaisesRegex(StoryboardError, "camera.movement"):
+            validate_storyboard(self.story)
+
+    def test_rejects_non_string_aspect_ratio_without_type_error(self):
+        self.story["aspect_ratio"] = ["9:16"]
+        with self.assertRaisesRegex(StoryboardError, "aspect_ratio"):
+            validate_storyboard(self.story)
+
+    def test_rejects_non_string_resolution_aspect_ratio(self):
+        with self.assertRaisesRegex(StoryboardError, "Unsupported aspect ratio"):
+            blender_resolution({"ratio": "9:16"})
+
     def test_rejects_unknown_camera_shot(self):
         self.story["shots"][0]["camera"] = {"shot": "drone_flythrough"}
         with self.assertRaisesRegex(StoryboardError, "camera.shot"):
