@@ -22,6 +22,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_*.py' -v
           python3 tools/validate_production_readiness.py storyboard/example.json
           python3 tools/validate_storyboard.py storyboards/storyboard.example.json
+          python3 tools/validate_storyboard.py storyboards/storyboard.example.json
 
       - name: Install Blender and FFmpeg
         run: bash tools/install_ci_dependencies.sh
