@@ -324,6 +324,26 @@ class ModelAssetPipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(ModelAssetError, "vertices and faces"):
                 resolve_model_file(root, "broken.obj")
 
+    def test_rejects_obj_face_with_out_of_range_vertex_index(self):
+        with tempfile.TemporaryDirectory() as root:
+            obj = Path(root) / "broken.obj"
+            obj.write_text(
+                "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 4\\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ModelAssetError, "references outside"):
+                resolve_model_file(root, "broken.obj")
+
+    def test_rejects_obj_non_finite_vertex_coordinate(self):
+        with tempfile.TemporaryDirectory() as root:
+            obj = Path(root) / "broken.obj"
+            obj.write_text(
+                "v 0 0 0\\nv 1 0 0\\nv nan 1 0\\nf 1 2 3\\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ModelAssetError, "must be finite"):
+                resolve_model_file(root, "broken.obj")
+
     def test_accepts_fbx_binary_header(self):
         with tempfile.TemporaryDirectory() as root:
             model = Path(root) / "hero.fbx"
