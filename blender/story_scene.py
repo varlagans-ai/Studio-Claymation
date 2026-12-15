@@ -139,17 +139,30 @@ def timed_overlay(name, body, start, end, z, size, text_material, panel_material
 
 
 def pivot_for_parts(name, root, location, objects):
-    """Create a lightweight joint pivot and preserve attached parts in world space."""
+    """Create a joint pivot without changing the attached meshes' world transforms."""
     pivot = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(pivot)
     pivot.empty_display_type = "SPHERE"
     pivot.empty_display_size = 0.06
     pivot.parent = root
     pivot.location = location
-    for obj in objects:
-        world_matrix = obj.matrix_world.copy()
+    bpy.context.view_layer.update()
+
+    # Parenting alone adds the pivot's transform to each mesh. Apply the inverse parent
+    # matrix explicitly, then assert that every mesh stayed at its original world position.
+    parent_inverse = pivot.matrix_world.inverted_safe()
+    original_world = [(obj, obj.matrix_world.copy()) for obj in objects]
+    for obj, world_matrix in original_world:
         obj.parent = pivot
+        obj.matrix_parent_inverse = parent_inverse
         obj.matrix_world = world_matrix
+    bpy.context.view_layer.update()
+    for obj, world_matrix in original_world:
+        offset = (obj.matrix_world.translation - world_matrix.translation).length
+        if offset > 1e-4:
+            raise RuntimeError(
+                "Joint %s moved mesh %s by %.6f world units" % (name, obj.name, offset)
+            )
     return pivot
 
 
