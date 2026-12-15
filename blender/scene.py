@@ -480,10 +480,27 @@ def environment(M):
         if bev: b=o.modifiers.new("Rounded miniature edges","BEVEL"); b.width=bev; b.segments=4; o.modifiers.new("Weighted normals","WEIGHTED_NORMAL")
         return o
     box("Walnut door",(-2.1,3.35,1.45),(1.05,.12,2.55),wood)
-    for wx in (1.65,2.65):
+    for wx in (1.55,2.55):
         box("Cream window frame",(wx,3.32,2.45),(.85,.12,1.05),trim)
         box("Blue window glass",(wx,3.24,2.45),(.70,.035,.88),glass,.015)
-    for px in (-2.4,2.5):
+
+    # Wall dressing sits inside the portrait camera's field of view, so the
+    # miniature reads as a furnished room rather than an empty beige backdrop.
+    box("Floating walnut shelf",(-1.55,3.25,2.05),(1.15,.20,.12),wood,.035)
+    box("Miniature picture frame",(-1.62,3.28,2.72),(.78,.12,.84),trim,.045)
+    box("Miniature picture canvas",(-1.62,3.205,2.72),(.64,.025,.70),glass,.018)
+    ball("Clay artwork sun",(-1.78,3.18,2.84),(.13,.018,.13),pot,32,20)
+    stroke("Clay artwork hillside",[
+        (-1.94,3.17,2.55),(-1.78,3.16,2.67),(-1.60,3.16,2.56),
+        (-1.43,3.16,2.64),(-1.31,3.17,2.56)
+    ],leaf,.035)
+    # Small handmade books and a ceramic cup add scale without competing with
+    # the two characters in the foreground.
+    for i, (bx, height) in enumerate(((-1.20,.27),(-1.07,.32),(-.94,.24))):
+        box("Miniature shelf book %02d" % i,(bx,3.10,2.05+height/2),(.105,.16,height),trim if i==1 else glass,.012)
+    ball("Shelf ceramic cup",(-.72,3.08,2.19),(.09,.09,.12),pot,28,18)
+
+    for px in (-1.55,1.58):
         bpy.ops.mesh.primitive_cone_add(vertices=40,radius1=.22,radius2=.16,depth=.40,location=(px,.65,.20))
         bpy.context.object.data.materials.append(pot)
         for i in range(6):
