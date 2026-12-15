@@ -11,11 +11,10 @@ class ActorActionTests(unittest.TestCase):
         action = "Raka menyingkap daun dengan hati-hati. Sari berjongkok. Mimi mendekati Kiko, anak kucing kecil yang mengintip dari balik pot, lalu Kiko keluar perlahan."
         self.assertEqual(extract_actor_action(action, "Raka", self.names), "Raka menyingkap daun dengan hati-hati.")
         self.assertEqual(extract_actor_action(action, "Sari", self.names), "Sari berjongkok.")
-        self.assertEqual(extract_actor_action(action, "Mimi", self.names), "Mimi mendekati Kiko, anak kucing kecil yang mengintip dari balik pot, lalu")
-        self.assertEqual(
-            extract_actor_action(action, "Kiko", self.names),
-            "Kiko keluar perlahan.",
-        )
+        self.assertEqual(extract_actor_action(action, "Mimi", self.names), "Mimi mendekati Kiko, anak kucing kecil yang mengintip dari balik pot")
+        kiko_action = extract_actor_action(action, "Kiko", self.names)
+        self.assertEqual(kiko_action, "Kiko keluar perlahan.")
+        self.assertFalse(classify_action(kiko_action)["curious"])
 
     def test_actor_object_mention_does_not_hide_later_subject_action(self):
         action = "Kiko berlari kecil keluar dari balik semak dan menghampiri Induk. Induk merendahkan kepala untuk menyentuh dahi Kiko. Mimi duduk dengan tenang di samping mereka."
