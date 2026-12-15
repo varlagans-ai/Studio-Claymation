@@ -21,6 +21,11 @@ source_rig = bpy.context.object
 source_rig.name = "Smoke Test Rig"
 source_cube.parent = source_rig
 source_cube.matrix_parent_inverse = source_rig.matrix_world.inverted()
+source_bone_for_weights = source_rig.data.bones[0]
+source_group = source_cube.vertex_groups.new(name=source_bone_for_weights.name)
+source_group.add([vertex.index for vertex in source_cube.data.vertices], 1.0, "REPLACE")
+source_modifier = source_cube.modifiers.new("Smoke Test Armature Deform", "ARMATURE")
+source_modifier.object = source_rig
 source_rig.animation_data_create()
 source_action = bpy.data.actions.new("Walk")
 source_rig.animation_data.action = source_action
@@ -73,10 +78,20 @@ assert tuple(round(v, 3) for v in anchor.location) == (1.0, 2.0, 3.0)
 assert tuple(round(v, 3) for v in anchor.scale) == (2.0, 2.0, 2.0)
 rig_objects = [obj for obj in anchor.children if obj.type == "ARMATURE"]
 assert rig_objects, "Imported armature root was not parented to anchor"
+assert report[0]["rigging"]["method"] == "existing_armature_validated", report[0]["rigging"]
+assert report[0]["rigging"]["skinned_mesh_count"] >= 1, report[0]["rigging"]
 model_objects = [obj for obj in bpy.context.scene.objects if obj.name.startswith("Smoke Test Model")]
 assert model_objects, "Imported mesh object is missing"
 model_obj = model_objects[0]
 assert model_obj.parent == rig_objects[0], "Imported mesh-to-armature hierarchy was broken"
+assert any(
+    modifier.type == "ARMATURE" and modifier.object == rig_objects[0]
+    for modifier in model_obj.modifiers
+), "Imported mesh does not have a working armature modifier"
+assert any(
+    group.name in {bone.name for bone in rig_objects[0].data.bones}
+    for group in model_obj.vertex_groups
+), "Imported mesh has no vertex groups matching the armature bones"
 assert "Walk" in report[0]["animation_clips"], report
 applied = apply_storyboard_animation_clips(storyboard, timeline, report)
 assert len(applied) == 1 and applied[0]["clip"] == "Walk", applied
