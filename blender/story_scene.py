@@ -139,17 +139,36 @@ def timed_overlay(name, body, start, end, z, size, text_material, panel_material
 
 
 def pivot_for_parts(name, root, location, objects):
-    """Create a lightweight joint pivot and preserve attached parts in world space."""
+    """Create a joint pivot and re-parent parts without changing their world transforms."""
     pivot = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(pivot)
     pivot.empty_display_type = "SPHERE"
     pivot.empty_display_size = 0.06
     pivot.parent = root
     pivot.location = location
-    for obj in objects:
-        world_matrix = obj.matrix_world.copy()
+    bpy.context.view_layer.update()
+
+    pivot_world = pivot.matrix_world.copy()
+    inverse_pivot_world = pivot_world.inverted_safe()
+    original_worlds = [obj.matrix_world.copy() for obj in objects]
+    for obj, world_matrix in zip(objects, original_worlds):
         obj.parent = pivot
-        obj.matrix_world = world_matrix
+        obj.matrix_parent_inverse = Matrix.Identity(4)
+        obj.matrix_basis = inverse_pivot_world @ world_matrix
+    bpy.context.view_layer.update()
+
+    # Detect any accidental displacement at construction time, not only in a preview.
+    tolerance = 1e-4
+    for obj, expected_world in zip(objects, original_worlds):
+        actual_world = obj.matrix_world
+        if any(
+            abs(actual_world[row][column] - expected_world[row][column]) > tolerance
+            for row in range(4)
+            for column in range(4)
+        ):
+            raise RuntimeError(
+                "Pivot parenting changed the world transform of %s" % obj.name
+            )
     return pivot
 
 
@@ -813,11 +832,11 @@ def build_scene(timeline):
             else:
                 focus_x = 0.0
             spacing = 1.25
-            group_width = max(1.8, (len(active_ids) - 1) * spacing + 1.55)
+            group_width = max(1.8, (len(active_ids) - 1) * spacing + 2.20)
             wide_scale = max(5.5, group_width / CAMERA_ASPECT + .12)
             target_z = 1.35
             if close_up and focus_id is not None:
-                shot_scale = 3.95 if actors[focus_id][2] == "cat" else 4.25
+                shot_scale = 4.45 if actors[focus_id][2] == "cat" else 4.25
                 target_z = 1.42 if actors[focus_id][2] == "cat" else 1.72
             else:
                 shot_scale = wide_scale
@@ -836,12 +855,13 @@ def build_scene(timeline):
             camera.data.ortho_scale = shot_scale
             camera.data.keyframe_insert(data_path="ortho_scale", frame=end)
 
+            location_label_z = target_z + shot_scale / 2 - 0.35
             scene_label = timed_overlay(
                 "Location_" + shot["id"],
                 story_scene["location"],
                 start,
                 end,
-                3.0,
+                location_label_z,
                 .115,
                 text_mat,
                 panel_mat,
