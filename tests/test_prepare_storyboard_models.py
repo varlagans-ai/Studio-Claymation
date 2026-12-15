@@ -1,10 +1,22 @@
 import json
+import os
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
 from tools import prepare_storyboard_models
+
+
+@contextmanager
+def working_directory(path):
+    previous = Path.cwd()
+    os.chdir(path)
+    try:
+        yield
+    finally:
+        os.chdir(previous)
 
 
 class PrepareStoryboardModelsTests(unittest.TestCase):
@@ -24,7 +36,7 @@ class PrepareStoryboardModelsTests(unittest.TestCase):
                     ]
                 }]
             })
-            with patch.object(prepare_storyboard_models.Path, "cwd", return_value=root), \
+            with working_directory(root), \
                  patch.object(prepare_storyboard_models, "generate_model") as generate:
                 count = prepare_storyboard_models.prepare_storyboard(
                     str(path), "assets/generated", "test-key"
@@ -51,7 +63,7 @@ class PrepareStoryboardModelsTests(unittest.TestCase):
                 output_path.write_bytes(b"glTF" + b"0" * 32)
                 return output_path
 
-            with patch.object(prepare_storyboard_models.Path, "cwd", return_value=root), \
+            with working_directory(root), \
                  patch.object(prepare_storyboard_models, "generate_model", side_effect=fake_generate) as generate:
                 count = prepare_storyboard_models.prepare_storyboard(
                     str(path), "assets/generated", "test-key"
@@ -77,7 +89,7 @@ class PrepareStoryboardModelsTests(unittest.TestCase):
                     {"characters": [{"id": "hero", "description": "Young man", "prototype": "orange_tabby"}]},
                 ]
             })
-            with patch.object(prepare_storyboard_models.Path, "cwd", return_value=root):
+            with working_directory(root):
                 with self.assertRaisesRegex(ValueError, "conflicting prototype"):
                     prepare_storyboard_models.prepare_storyboard(
                         str(path), "assets/generated", "test-key"
