@@ -5,6 +5,7 @@ This is a safe project-relative asset resolver, not a text-to-3D generator.
 from __future__ import annotations
 
 from pathlib import Path
+import math
 
 SUPPORTED_MODEL_EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".blend"}
 
@@ -48,9 +49,20 @@ def _normalize_transform(asset, asset_type, asset_id):
             raise ModelAssetError(
                 f"{asset_type} {asset_id!r} transform.{label} must contain 3 numbers"
             )
-        if any(not isinstance(value, (int, float)) for value in vector):
+        if any(
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            for value in vector
+        ):
             raise ModelAssetError(
                 f"{asset_type} {asset_id!r} transform.{label} must contain numbers"
+            )
+        if any(not math.isfinite(float(value)) for value in vector):
+            raise ModelAssetError(
+                f"{asset_type} {asset_id!r} transform.{label} values must be finite"
+            )
+        if label == "scale" and any(float(value) <= 0 for value in vector):
+            raise ModelAssetError(
+                f"{asset_type} {asset_id!r} transform.scale values must be positive"
             )
         normalized[label] = [float(value) for value in vector]
     return normalized
