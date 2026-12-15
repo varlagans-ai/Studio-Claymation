@@ -63,7 +63,7 @@ assert {item["prototype"] for item in model_report} == {"hero", "orange_tabby"},
 # shot keeps the same yaw instead of snapping the face back to camera.
 scene.frame_set(109)
 look_yaw = head_pivot.rotation_euler.z
-assert look_yaw > 0.06, f"Hero did not turn toward the cat: {look_yaw}"
+assert look_yaw > 0.24, f"Hero did not turn clearly toward the cat: {look_yaw}"
 scene.frame_set(144)
 yaw_before_cut = head_pivot.rotation_euler.z
 scene.frame_set(145)
@@ -74,7 +74,7 @@ assert abs(yaw_after_cut - yaw_before_cut) < 1e-4, (
 
 # Verify that the third shot contains an actual nod and a cat blink.
 scene.frame_set(169)
-assert abs(head_pivot.rotation_euler.x - (-0.020)) < 1e-4, (
+assert abs(head_pivot.rotation_euler.x - (-0.10)) < 1e-4, (
     f"Head nod keyframe missing at shot 3 midpoint: {head_pivot.rotation_euler.x}"
 )
 assert all(
