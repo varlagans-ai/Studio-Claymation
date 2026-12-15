@@ -1,24 +1,20 @@
-"""Render a Blender scene from the compiled Studio Claymation story timeline.
-
-This is the first end-to-end story renderer: registry entries instantiate actors,
-shot membership controls visibility, scene locations label/set the environment,
-shot durations control animation ranges, camera descriptions influence framing,
-and dialogue is rendered as timed subtitles.
-"""
+"""Build and render a claymation episode from a compiled story timeline."""
 import bpy
 import json
 import math
 import os
 import random
 import re
+import textwrap
 from mathutils import Vector
 
 random.seed(29)
 TIMELINE = os.environ.get("STUDIO_TIMELINE", "output/story_timeline.json")
 OUT = "output"
+CAMERA_ASPECT = 9.0 / 16.0
 
 
-def clay(name, color, roughness=0.94):
+def clay(name, color, roughness=0.94, bump_strength=0.12):
     material = bpy.data.materials.new(name)
     material.diffuse_color = (*color, 1)
     material.use_nodes = True
@@ -26,11 +22,11 @@ def clay(name, color, roughness=0.94):
     shader.inputs["Base Color"].default_value = (*color, 1)
     shader.inputs["Roughness"].default_value = roughness
     noise = material.node_tree.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 42
+    noise.inputs["Scale"].default_value = 38
     noise.inputs["Detail"].default_value = 3
     bump = material.node_tree.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.16
-    bump.inputs["Distance"].default_value = 0.018
+    bump.inputs["Strength"].default_value = bump_strength
+    bump.inputs["Distance"].default_value = 0.015
     material.node_tree.links.new(noise.outputs["Fac"], bump.inputs["Height"])
     material.node_tree.links.new(bump.outputs["Normal"], shader.inputs["Normal"])
     return material
@@ -46,12 +42,51 @@ def ball(name, location, scale, material):
     return obj
 
 
+def block(name, location, dimensions, material, bevel=0.035):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = dimensions
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj.data.materials.append(material)
+    if bevel:
+        edge = obj.modifiers.new("Soft handmade edges", "BEVEL")
+        edge.width = bevel
+        edge.segments = 3
+        obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
+    return obj
+
+
+def curve_tube(name, points, radius, material):
+    curve = bpy.data.curves.new(name, "CURVE")
+    curve.dimensions = "3D"
+    curve.resolution_u = 16
+    curve.bevel_depth = radius
+    curve.bevel_resolution = 4
+    spline = curve.splines.new("BEZIER")
+    spline.bezier_points.add(len(points) - 1)
+    for point, coordinate in zip(spline.bezier_points, points):
+        point.co = coordinate
+        point.handle_left_type = "AUTO"
+        point.handle_right_type = "AUTO"
+    obj = bpy.data.objects.new(name, curve)
+    bpy.context.collection.objects.link(obj)
+    curve.materials.append(material)
+    return obj
+
+
+def aim(camera, target):
+    camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
+
+
 def text_object(name, body, location, size, material):
     curve = bpy.data.curves.new(name, "FONT")
     curve.body = body
     curve.size = size
     curve.align_x = "CENTER"
-    curve.extrude = 0.001
+    curve.align_y = "CENTER"
+    curve.space_line = 1.15
+    curve.extrude = 0.0005
     obj = bpy.data.objects.new(name, curve)
     bpy.context.collection.objects.link(obj)
     obj.location = location
@@ -60,59 +95,356 @@ def text_object(name, body, location, size, material):
     return obj
 
 
-def actor(character, index, materials):
+def wrap_text(value, width=27):
+    return "\n".join(textwrap.wrap(str(value), width=width, break_long_words=True, break_on_hyphens=False))
+
+
+def timed_overlay(name, body, start, end, z, size, text_material, panel_material, panel_width=2.72):
+    """Create a subtitle/location card that is hidden outside its own time range."""
+    wrapped = wrap_text(body, 27)
+    line_count = max(1, wrapped.count("\n") + 1)
+    panel_height = max(0.30, 0.18 + line_count * size * 1.30)
+    panel = block(
+        name + "_panel",
+        (0, -3.05, z),
+        (panel_width, 0.055, panel_height),
+        panel_material,
+        0.045,
+    )
+    label = text_object(
+        name,
+        wrapped,
+        (0, -3.09, z),
+        size,
+        text_material,
+    )
+    for obj in (panel, label):
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=0)
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=max(0, start - 1))
+        obj.hide_render = False
+        obj.keyframe_insert(data_path="hide_render", frame=start)
+        obj.keyframe_insert(data_path="hide_render", frame=end)
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=end + 1)
+    return label
+
+
+def human_actor(character, index, root, materials):
     cid = character["id"]
     profile = (character.get("visual_profile") or "").lower()
-    is_cat = any(word in profile for word in ("kucing", "cat", "tabby")) or "mimi" in cid.lower()
-    is_raka = "hoodie hitam" in profile or cid.lower() == "raka"
-    skin, dark, orange, cream, pink, eye_white = materials
-    root = bpy.data.objects.new("ACTOR_" + cid, None)
-    bpy.context.collection.objects.link(root)
-    root.empty_display_type = "PLAIN_AXES"
-    root.location = (0, 0, 0)
+    skin, hair, dark, cream, blue, accent, eye_white = materials
+
+    if "hoodie hitam" in profile or cid.lower() == "raka":
+        top = dark
+        pants = dark
+    elif "overall biru" in profile or "overalls" in profile:
+        top = cream
+        pants = blue
+    elif "baju merah" in profile or "kaus merah" in profile:
+        top = clay(cid + "_red_cloth", (.48, .055, .045), .97)
+        pants = dark
+    elif "baju hijau" in profile or "kaus hijau" in profile:
+        top = clay(cid + "_green_cloth", (.10, .27, .12), .97)
+        pants = dark
+    else:
+        # Stable, readable clothing variation without depending on Python hash randomization.
+        palette = [(.20, .30, .42), (.38, .19, .13), (.20, .34, .24), (.38, .29, .14)]
+        rgb = palette[sum(ord(ch) for ch in cid) % len(palette)]
+        top = clay(cid + "_clothing", rgb, .97)
+        pants = dark
+
     parts = []
+
     def add(obj):
         obj.parent = root
         parts.append(obj)
         return obj
-    if is_cat:
-        add(ball(cid + "_body", (0, 0, .78), (.46, .34, .48), orange))
-        add(ball(cid + "_head", (0, -.06, 1.34), (.39, .33, .36), orange))
+
+    add(ball(cid + "_torso", (0, 0, 1.18), (.43, .31, .62), top))
+    # Small neck tucked into the clothing.
+    add(ball(cid + "_neck", (0, -.015, 1.77), (.16, .16, .20), skin))
+    add(ball(cid + "_head", (0, -.045, 2.08), (.39, .34, .46), skin))
+    for side in (-1, 1):
+        add(ball(cid + "_ear", (side*.385, -.04, 2.09), (.095, .10, .14), skin))
+        add(ball(cid + "_eye_white", (side*.145, -.355, 2.13), (.075, .035, .095), eye_white))
+        add(ball(cid + "_pupil", (side*.145, -.386, 2.13), (.032, .018, .050), dark))
+        add(ball(cid + "_eye_glint", (side*.13, -.402, 2.16), (.014, .009, .018), eye_white))
+        brow = ball(cid + "_eyebrow", (side*.145, -.36, 2.30), (.105, .035, .028), hair)
+        brow.rotation_euler[1] = side * .08
+        add(brow)
+        add(ball(cid + "_arm", (side*.49, -.015, 1.23), (.16, .19, .43), top))
+        add(ball(cid + "_hand", (side*.51, -.045, .82), (.12, .13, .13), skin))
+        add(ball(cid + "_leg", (side*.19, .02, .40), (.17, .20, .38), pants))
+        add(ball(cid + "_shoe", (side*.19, -.12, .14), (.20, .29, .12), dark))
+    add(ball(cid + "_nose", (0, -.39, 2.04), (.055, .055, .065), skin))
+    add(curve_tube(cid + "_smile", [(-.085, -.382, 1.91), (0, -.395, 1.89), (.085, -.382, 1.91)], .012, accent))
+
+    # Overalls are a separate front bib and straps over a cream shirt.
+    if "overall biru" in profile or "overalls" in profile:
+        add(ball(cid + "_overall_bib", (0, -.315, 1.30), (.275, .065, .30), blue))
         for side in (-1, 1):
-            add(ball(cid + "_ear", (side*.25, -.04, 1.63), (.13, .12, .22), orange))
-            add(ball(cid + "_eye", (side*.14, -.36, 1.38), (.055, .025, .075), dark))
-            add(ball(cid + "_muzzle", (side*.08, -.36, 1.20), (.12, .06, .08), cream))
-        add(ball(cid + "_nose", (0, -.42, 1.22), (.045, .03, .035), pink))
+            strap = block(
+                cid + "_overall_strap",
+                (side*.19, -.30, 1.58),
+                (.085, .055, .42),
+                blue,
+                .025,
+            )
+            add(strap)
+            add(ball(cid + "_overall_button", (side*.19, -.345, 1.43), (.035, .018, .035), accent))
+        add(ball(cid + "_overall_pocket", (0, -.375, 1.25), (.105, .018, .09), accent))
+
+    if "hoodie hitam" in profile or cid.lower() == "raka":
+        # A hood rim, pocket and seam details distinguish the locked black-hoodie character.
+        add(ball(cid + "_hood_back", (0, .20, 1.82), (.36, .22, .34), dark))
+        add(ball(cid + "_hood_opening", (0, -.31, 1.82), (.25, .045, .13), hair))
+        add(ball(cid + "_hoodie_pocket", (0, -.315, 1.12), (.23, .035, .12), dark))
         for side in (-1, 1):
-            for j in range(3):
-                add(ball(cid + "_tabby", (side*.30, -.20, .68+j*.12), (.045, .025, .025), dark))
-        for side in (-1, 1):
-            add(ball(cid + "_paw", (side*.22, -.12, .18), (.15, .20, .12), orange))
+            add(curve_tube(
+                cid + "_drawstring",
+                [(side*.08, -.34, 1.76), (side*.10, -.36, 1.52), (side*.10, -.36, 1.43)],
+                .010,
+                cream,
+            ))
+
+    # Curly fringe and side locks are identity cues for Raka; longer hair for Sari.
+    if "hoodie hitam" in profile or cid.lower() == "raka":
+        add(ball(cid + "_hair_cap", (0, .005, 2.43), (.43, .37, .24), hair))
+        for row in range(3):
+            count = 11 if row < 2 else 7
+            for j in range(count):
+                x = (j - (count - 1) / 2) * .073
+                y = -.23 + row * .15
+                add(ball(cid + "_curl", (x, y, 2.43 + row*.045), (.070, .075, .082), hair))
     else:
-        shirt = dark if is_raka else clay(cid + "_clothing", (.12 + .08*(index%3), .24, .52), .97)
-        hair = dark
-        add(ball(cid + "_body", (0, 0, 1.12), (.43, .29, .62), shirt))
-        add(ball(cid + "_head", (0, -.03, 2.02), (.39, .34, .47), skin))
-        for side in (-1, 1):
-            add(ball(cid + "_eye", (side*.14, -.35, 2.10), (.055, .025, .075), eye_white))
-            add(ball(cid + "_pupil", (side*.14, -.375, 2.10), (.025, .014, .045), dark))
-            add(ball(cid + "_arm", (side*.48, -.02, 1.24), (.16, .18, .43), shirt))
-            add(ball(cid + "_leg", (side*.19, .02, .40), (.17, .20, .38), dark))
-        add(ball(cid + "_hair", (0, .015, 2.40), (.42, .37, .22), hair))
-        # Raka keeps a recognizable thick, dark curly silhouette.
-        if is_raka:
-            for row in range(2):
-                for i in range(9):
-                    x = (i-4)*.085
-                    add(ball(cid + "_curl", (x, -.20+row*.20, 2.40+row*.045), (.075, .075, .085), hair))
+        add(ball(cid + "_hair_cap", (0, .025, 2.42), (.42, .37, .22), hair))
+        if "sebahu" in profile or "bahu" in profile or "panjang" in profile:
+            for side in (-1, 1):
+                add(ball(cid + "_long_hair", (side*.31, .015, 2.08), (.13, .22, .48), hair))
+        for j in range(9):
+            x = (j - 4) * .085
+            add(ball(cid + "_fringe", (x, -.29, 2.40), (.07, .07, .10), hair))
+    return parts
+
+
+def cat_actor(character, root, materials):
+    cid = character["id"]
+    _, hair, dark, cream, blue, accent, eye_white = materials
+    orange = clay(cid + "_orange_fur", (.78, .25, .035), .97, .16)
+    stripe = clay(cid + "_tabby_stripe", (.30, .075, .018), .97, .08)
+    pink = clay(cid + "_ear_pink", (.70, .22, .23), .95, .08)
+    parts = []
+
+    def add(obj):
+        obj.parent = root
+        parts.append(obj)
+        return obj
+
+    add(ball(cid + "_body", (0, .035, .72), (.43, .35, .47), orange))
+    add(ball(cid + "_chest", (0, -.22, .78), (.27, .15, .30), cream))
+    add(ball(cid + "_head", (0, -.075, 1.32), (.39, .33, .35), orange))
+    for side in (-1, 1):
+        add(ball(cid + "_ear", (side*.25, -.04, 1.61), (.14, .12, .22), orange))
+        add(ball(cid + "_ear_inner", (side*.26, -.145, 1.62), (.075, .025, .12), pink))
+        add(ball(cid + "_eye_rim", (side*.14, -.36, 1.36), (.095, .035, .11), cream))
+        add(ball(cid + "_eye", (side*.14, -.391, 1.36), (.052, .020, .072), dark))
+        add(ball(cid + "_eye_glint", (side*.125, -.407, 1.39), (.014, .008, .016), eye_white))
+        add(ball(cid + "_muzzle", (side*.085, -.375, 1.18), (.12, .065, .075), cream))
+    add(ball(cid + "_nose", (0, -.435, 1.20), (.045, .03, .035), pink))
+    add(curve_tube(cid + "_mouth", [(0, -.42, 1.17), (0, -.425, 1.12), (-.055, -.405, 1.10)], .009, dark))
+    add(curve_tube(cid + "_mouth2", [(0, -.425, 1.12), (.055, -.405, 1.10)], .009, dark))
+    for j in range(5):
+        x = (j - 2) * .085
+        add(curve_tube(cid + "_forehead_stripe", [(x, -.385, 1.57), (x*.9, -.397, 1.51), (x*.75, -.385, 1.46)], .014, stripe))
+    for side in (-1, 1):
+        for j in range(3):
+            z = .55 + j*.13
+            add(curve_tube(
+                cid + "_flank_stripe",
+                [(side*.31, -.15, z), (side*.40, -.19, z+.07), (side*.34, -.22, z+.14)],
+                .018,
+                stripe,
+            ))
+        add(ball(cid + "_front_paw", (side*.20, -.22, .16), (.14, .18, .11), orange))
+        add(ball(cid + "_rear_paw", (side*.29, .18, .16), (.15, .18, .11), orange))
+        for j in range(2):
+            add(curve_tube(
+                cid + "_whisker",
+                [(side*.12, -.43, 1.18-j*.035), (side*.30, -.44, 1.18-j*.055), (side*.40, -.42, 1.16-j*.06)],
+                .006,
+                cream,
+            ))
+    add(curve_tube(
+        cid + "_tail",
+        [(.33, .17, .55), (.56, .18, .68), (.66, .14, .94), (.58, .08, 1.08)],
+        .065,
+        orange,
+    ))
+    return parts
+
+
+def make_actor(character, index, materials):
+    root = bpy.data.objects.new("ACTOR_" + character["id"], None)
+    bpy.context.collection.objects.link(root)
+    root.empty_display_type = "PLAIN_AXES"
+    root.location = (0, 0, 0)
+    root.hide_render = True
+    root.keyframe_insert(data_path="hide_render", frame=0)
+    profile = (character.get("visual_profile") or "").lower()
+    cid = character["id"]
+    if any(word in profile for word in ("kucing", "cat", "tabby")) or "mimi" in cid.lower():
+        parts = cat_actor(character, root, materials)
+        kind = "cat"
+    else:
+        parts = human_actor(character, index, root, materials)
+        kind = "human"
+    for part in parts:
+        part.hide_render = True
+        part.keyframe_insert(data_path="hide_render", frame=0)
     root["character_id"] = cid
+    root["character_name"] = character["name"]
     root["visual_profile"] = character.get("visual_profile", "")
-    return root, parts
+    root["actor_kind"] = kind
+    return root, parts, kind
 
 
-def main():
-    with open(TIMELINE, encoding="utf-8") as handle:
-        timeline = json.load(handle)
+def make_scene_props(location, scene_id, start, end, materials):
+    """Build a small location-specific set and key it to the matching scene."""
+    wood, green, flower, stone = materials
+    phrase = location.lower()
+    props = []
+
+    def add(obj):
+        props.append(obj)
+        return obj
+
+    is_garden = any(word in phrase for word in ("kebun", "taman", "halaman", "pot"))
+    if is_garden:
+        for x in (-2.2, -1.1, 1.1, 2.2):
+            add(block(scene_id + "_fence_post", (x, 1.30, 1.12), (.12, .15, 2.20), wood, .025))
+        for z in (.55, 1.45):
+            add(block(scene_id + "_fence_rail", (0, 1.30, z), (4.55, .14, .12), wood, .025))
+        # A small gate gives the opening location a recognizable focal prop.
+        if "pintu" in phrase or "gerbang" in phrase:
+            add(block(scene_id + "_gate", (0, 1.17, .88), (.90, .12, 1.45), wood, .035))
+        for x in (-1.85, 1.85):
+            bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=.28, radius2=.20, depth=.42, location=(x, .35, .22))
+            pot = bpy.context.object
+            pot.name = scene_id + "_flower_pot"
+            pot.data.materials.append(stone)
+            add(pot)
+            for j in range(5):
+                angle = j * math.tau / 5
+                center = (x + math.cos(angle)*.23, .30, .65 + (j%2)*.10)
+                leaf = ball(scene_id + "_plant_leaf", center, (.10,.07,.20), green)
+                add(leaf)
+            bloom = ball(scene_id + "_flower", (x, .22, .88), (.11,.09,.11), flower)
+            add(bloom)
+    elif any(word in phrase for word in ("kamar", "ruang", "dapur", "dalam")):
+        add(block(scene_id + "_interior_cabinet", (-1.6, 1.40, 1.0), (.65,.38,2.0), wood, .05))
+        add(block(scene_id + "_interior_shelf", (1.45, 1.35, 1.55), (1.0,.28,.12), wood, .03))
+        for x in (-.9, .9):
+            add(ball(scene_id + "_decor", (x, 1.25, 1.75), (.20,.14,.22), flower))
+    else:
+        for x in (-2.0, 2.0):
+            add(block(scene_id + "_boundary", (x, 1.4, .75), (.18,.16,1.5), wood, .025))
+
+    for obj in props:
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=0)
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=max(0, start - 1))
+        obj.hide_render = False
+        obj.keyframe_insert(data_path="hide_render", frame=start)
+        obj.keyframe_insert(data_path="hide_render", frame=end)
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=end + 1)
+    return props
+
+
+def active_character_positions(active_ids, actor_records):
+    count = len(active_ids)
+    spacing = 0.92
+    return {
+        cid: (index - (count - 1) / 2) * spacing
+        for index, cid in enumerate(active_ids)
+    }
+
+
+def animate_actor(root, cid, character_names, action, start, mid, end, target_x, slot):
+    root.location = (target_x, 0, 0)
+    root.rotation_euler = (0, 0, 0)
+    root.keyframe_insert(data_path="location", frame=start)
+    root.keyframe_insert(data_path="rotation_euler", frame=start)
+    lowered = action.lower()
+    name = character_names[cid].lower()
+    name_pos = lowered.find(name)
+    relevant = lowered[name_pos:name_pos + 70] if name_pos >= 0 else lowered
+    group_motion = any(word in lowered for word in ("ketiganya", "semuanya", "mereka berjalan"))
+    motion_text = relevant if name_pos >= 0 else (lowered if group_motion else "")
+    if any(word in motion_text for word in ("berjalan", "melangkah", "mendekat", "maju", "mendekati")):
+        movement = .30
+    elif any(word in motion_text for word in ("mundur", "menjauh")):
+        movement = -.28
+    else:
+        movement = .035 if slot % 2 == 0 else -.035
+    root.location = (target_x + movement, 0, .035)
+    if any(word in motion_text for word in ("menoleh", "melihat", "menatap", "menoleh")):
+        root.rotation_euler.z = -.13 if slot % 2 == 0 else .13
+    root.keyframe_insert(data_path="location", frame=mid)
+    root.keyframe_insert(data_path="rotation_euler", frame=mid)
+    root.location = (target_x, 0, 0)
+    root.rotation_euler = (0, 0, 0)
+    root.keyframe_insert(data_path="location", frame=end)
+    root.keyframe_insert(data_path="rotation_euler", frame=end)
+
+
+def validate_built_scene(scene, timeline, actors, subtitles):
+    if scene.frame_end != timeline["total_frames"]:
+        raise RuntimeError(
+            "Frame range mismatch: Blender has %s, timeline has %s"
+            % (scene.frame_end, timeline["total_frames"])
+        )
+    expected_actor_ids = {item["id"] for item in timeline["characters"]}
+    actual_actor_ids = {record[0]["character_id"] for record in actors.values()}
+    if actual_actor_ids != expected_actor_ids:
+        raise RuntimeError("Blender actor registry does not match the story character registry")
+    expected_dialogue = sum(
+        len(shot.get("dialogue", []))
+        for story_scene in timeline["scenes"]
+        for shot in story_scene["shots"]
+    )
+    if len(subtitles) != expected_dialogue:
+        raise RuntimeError("Dialogue overlay count does not match story dialogue count")
+
+    for story_scene in timeline["scenes"]:
+        for shot in story_scene["shots"]:
+            frame = shot["frame_start"]
+            scene.frame_set(frame)
+            active = {item["id"] for item in shot["characters"]}
+            for cid, (root, parts, _) in actors.items():
+                if root.hide_render != (cid not in active):
+                    raise RuntimeError("Character visibility mismatch for %s at frame %s" % (cid, frame))
+            for subtitle in subtitles.get(shot["id"], []):
+                scene.frame_set(subtitle["start"])
+                if subtitle["text"].hide_render:
+                    raise RuntimeError("Dialogue subtitle is hidden during its assigned time range")
+                scene.frame_set(subtitle["end"] + 1)
+                if not subtitle["text"].hide_render:
+                    raise RuntimeError("Dialogue subtitle leaks into the next dialogue time range")
+    scene.frame_set(1)
+    return {
+        "characters": len(actors),
+        "scenes": len(timeline["scenes"]),
+        "shots": sum(len(item["shots"]) for item in timeline["scenes"]),
+        "dialogue_lines": expected_dialogue,
+        "frames": timeline["total_frames"],
+    }
+
+
+def build_scene(timeline):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
     scene = bpy.context.scene
@@ -131,130 +463,219 @@ def main():
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "Medium High Contrast"
     os.makedirs(OUT, exist_ok=True)
-    floor_mat = clay("Warm handmade ground", (.38, .28, .19))
-    wall_mat = clay("Garden plaster", (.34, .42, .29))
-    skin = clay("Warm peach skin", (.66, .39, .29))
-    dark = clay("Charcoal and dark detail clay", (.025, .032, .045))
-    orange = clay("Tangerine cat clay", (.91, .36, .075))
-    cream = clay("Cream clay", (.96, .78, .56))
-    pink = clay("Rose clay", (.78, .28, .30))
-    white = clay("Eye ivory", (.97, .91, .80))
-    title_mat = clay("Warm lettering", (.98, .88, .68))
-    materials = (skin, dark, orange, cream, pink, white)
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
+
+    floor_mat = clay("Warm handmade ground", (.38, .29, .22))
+    wall_mat = clay("Warm muted garden backdrop", (.27, .32, .25))
+    skin = clay("Warm peach skin", (.62, .34, .25), .94, .08)
+    hair = clay("Dark sculpted hair", (.035, .022, .018), .97, .10)
+    dark = clay("Charcoal hoodie and details", (.025, .032, .045), .97, .12)
+    cream = clay("Warm cream fabric", (.82, .70, .53), .95, .08)
+    blue = clay("Denim blue overall", (.055, .19, .42), .97, .10)
+    accent = clay("Rose detail clay", (.68, .24, .23), .94, .07)
+    eye_white = clay("Warm ivory eyes", (.96, .89, .78), .55, .02)
+    wood = clay("Garden walnut wood", (.22, .095, .045), .96, .06)
+    green = clay("Leaf green", (.12, .27, .12), .96, .10)
+    flower = clay("Soft flower clay", (.76, .30, .25), .90, .08)
+    stone = clay("Terracotta and stone", (.43, .22, .13), .96, .06)
+    text_mat = clay("Ivory story lettering", (.99, .95, .84), .65, .02)
+    panel_mat = clay("Deep warm subtitle panel", (.035, .045, .055), .98, .02)
+    materials = (skin, hair, dark, cream, blue, accent, eye_white)
+
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -.03))
     bpy.context.object.name = "Story ground"
     bpy.context.object.data.materials.append(floor_mat)
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 4, 4), rotation=(math.pi/2, 0, 0))
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 4, 3.4), rotation=(math.pi/2, 0, 0))
     bpy.context.object.name = "Story backdrop"
     bpy.context.object.data.materials.append(wall_mat)
-    # Miniature props provide a tangible story setting rather than the old studio demo.
-    leaf_mat = clay("Leaf green", (.13,.29,.12))
-    for x in (-2.5, 2.5):
-        bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=.32, radius2=.22, depth=.42, location=(x, .25, .21))
-        bpy.context.object.data.materials.append(cream)
-        for i in range(5):
-            a = i*math.tau/5
-            ball("Garden leaf", (x+math.cos(a)*.27, .25, .66+random.random()*.25), (.12,.07,.22), leaf_mat)
+
     world = bpy.data.worlds.new("Story warm ambience")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (.22,.17,.12,1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = .45
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (.20, .17, .13, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = .28
     scene.world = world
-    for name, loc, power, size, color, target in [
-        ("Soft golden key", (-3,-4,6), 950, 4, (1,.76,.55), (0,0,1.4)),
-        ("Warm rim", (3,1,4), 700, 3, (1,.55,.28), (0,0,1.5)),
-        ("Face fill", (0,-4,2.5), 240, 3, (1,.90,.75), (0,0,1.7))]:
-        bpy.ops.object.light_add(type="AREA", location=loc)
+    for name, location, energy, size, color, target in [
+        ("Soft golden key", (-3, -4, 6), 560, 4, (1, .82, .66), (0, 0, 1.4)),
+        ("Warm rim", (3, 1, 4), 420, 3, (1, .66, .42), (0, 0, 1.5)),
+        ("Face fill", (0, -4, 2.5), 145, 3, (1, .92, .82), (0, 0, 1.7)),
+    ]:
+        bpy.ops.object.light_add(type="AREA", location=location)
         light = bpy.context.object
         light.name = name
-        light.data.energy = power
+        light.data.energy = energy
         light.data.shape = "DISK"
         light.data.size = size
         light.data.color = color
-        light.rotation_euler = (Vector(target)-light.location).to_track_quat("-Z","Y").to_euler()
-    bpy.ops.object.camera_add(location=(0,-10,3.1))
+        aim(light, target)
+
+    bpy.ops.object.camera_add(location=(0, -10, 3.1))
     camera = bpy.context.object
+    camera.name = "Story camera"
     camera.data.type = "ORTHO"
-    camera.data.ortho_scale = 5.6
-    camera.rotation_euler = (Vector((0,0,1.45))-camera.location).to_track_quat("-Z","Y").to_euler()
+    camera.data.ortho_scale = 5.3
+    aim(camera, (0, 0, 1.4))
     scene.camera = camera
 
     actors = {}
+    character_names = {}
     for index, character in enumerate(timeline["characters"]):
-        actors[character["id"]] = actor(character, index, materials)
+        cid = character["id"]
+        actors[cid] = make_actor(character, index, materials)
+        character_names[cid] = character["name"]
 
-    # Scene cards, shot participation, motion beats and dialogue all come from the story.
-    for sc in timeline["scenes"]:
-        for shot in sc["shots"]:
-            start, end = shot["frame_start"], shot["frame_end"]
+    subtitles = {}
+    story_set_materials = (wood, green, flower, stone)
+    for story_scene in timeline["scenes"]:
+        first_shot = story_scene["shots"][0]
+        last_shot = story_scene["shots"][-1]
+        scene_start = first_shot["frame_start"]
+        scene_end = last_shot["frame_end"]
+        make_scene_props(
+            story_scene["location"],
+            story_scene["id"],
+            scene_start,
+            scene_end,
+            story_set_materials,
+        )
+        for shot in story_scene["shots"]:
+            start = shot["frame_start"]
+            end = shot["frame_end"]
             mid = (start + end) // 2
-            label = text_object("Location_" + shot["id"], sc["location"], (0,-3.5,3.65), .22, title_mat)
-            label.keyframe_insert(data_path="hide_render", frame=start-1)
-            label.hide_render = False
-            label.keyframe_insert(data_path="hide_render", frame=start)
-            label.keyframe_insert(data_path="hide_render", frame=end)
-            label.hide_render = True
-            label.keyframe_insert(data_path="hide_render", frame=end+1)
-            active = set(item["id"] for item in shot["characters"])
-            for cid, (root, parts) in actors.items():
-                visible = cid in active
+            active_ids = [item["id"] for item in shot["characters"]]
+            positions = active_character_positions(active_ids, actors)
+            for cid, (root, parts, _) in actors.items():
+                visible = cid in positions
                 for obj in [root] + parts:
                     obj.hide_render = not visible
                     obj.keyframe_insert(data_path="hide_render", frame=start)
                     obj.keyframe_insert(data_path="hide_render", frame=end)
                 if visible:
-                    slot = sorted(active).index(cid)
-                    target_x = (slot - (len(active)-1)/2) * 1.25
-                    root.location = (target_x, 0, 0)
-                    root.keyframe_insert(data_path="location", frame=start)
-                    action = shot["action"].lower()
-                    if any(word in action for word in ("berjalan", "melangkah", "mendekat", "maju")):
-                        movement = 0.38
-                    elif any(word in action for word in ("mundur", "menjauh")):
-                        movement = -0.32
-                    else:
-                        movement = 0.10 if slot % 2 == 0 else -0.10
-                    root.location = (target_x + movement, 0, .035)
-                    root.keyframe_insert(data_path="location", frame=mid)
-                    root.location = (target_x, 0, 0)
-                    root.keyframe_insert(data_path="location", frame=end)
-                    if any(word in action for word in ("menoleh", "melihat", "menatap")):
-                        root.rotation_euler.z = -0.16 if slot % 2 == 0 else 0.16
-                        root.keyframe_insert(data_path="rotation_euler", frame=mid)
-                        root.rotation_euler.z = 0
-                        root.keyframe_insert(data_path="rotation_euler", frame=end)
-            camera.data.ortho_scale = 4.0 if re.search(r"close|close-up", shot["camera"], re.I) else 5.6
+                    slot = active_ids.index(cid)
+                    animate_actor(
+                        root,
+                        cid,
+                        character_names,
+                        shot["action"],
+                        start,
+                        mid,
+                        end,
+                        positions[cid],
+                        slot,
+                    )
+
+            camera_note = shot["camera"].lower()
+            close_up = bool(re.search(r"close|close-up|detail", camera_note))
+            focus_id = active_ids[0] if active_ids else None
+            for cid in active_ids:
+                name = character_names[cid].lower()
+                if name and name in camera_note:
+                    focus_id = cid
+                    break
+            if shot.get("dialogue"):
+                speaker = shot["dialogue"][0]["speaker_id"]
+                if close_up:
+                    focus_id = speaker
+            focus_x = positions.get(focus_id, 0.0)
+            spacing = .92
+            group_width = max(1.8, (len(active_ids) - 1) * spacing + 1.05)
+            wide_scale = max(5.3, group_width / CAMERA_ASPECT + .12)
+            target_z = 1.35
+            if close_up:
+                shot_scale = 3.95 if actors[focus_id][2] == "cat" else 4.25
+                target_z = 1.42 if actors[focus_id][2] == "cat" else 1.72
+            else:
+                shot_scale = wide_scale
+            if "over-the-shoulder" in camera_note or "over the shoulder" in camera_note:
+                focus_x += -.25
+            camera.location = (focus_x, -10, target_z + 1.55)
+            aim(camera, (focus_x, 0, target_z))
+            camera.keyframe_insert(data_path="location", frame=start)
+            camera.keyframe_insert(data_path="rotation_euler", frame=start)
+            camera.data.ortho_scale = shot_scale + (.25 if "push-in" in camera_note else 0)
             camera.data.keyframe_insert(data_path="ortho_scale", frame=start)
+            camera.location = (focus_x, -10, target_z + 1.55)
+            aim(camera, (focus_x, 0, target_z))
+            camera.keyframe_insert(data_path="location", frame=end)
+            camera.keyframe_insert(data_path="rotation_euler", frame=end)
+            camera.data.ortho_scale = shot_scale
             camera.data.keyframe_insert(data_path="ortho_scale", frame=end)
-            # A subtitle card is timed to the shot; speaker name is included for clarity.
+
+            scene_label = timed_overlay(
+                "Location_" + shot["id"],
+                story_scene["location"],
+                start,
+                end,
+                3.45,
+                .115,
+                text_mat,
+                panel_mat,
+                2.70,
+            )
             lines = shot.get("dialogue", [])
-            names = {c["id"]: c["name"] for c in timeline["characters"]}
+            subtitles[shot["id"]] = []
             for line_index, line in enumerate(lines):
-                line_start = start + (end-start+1) * line_index // len(lines)
-                line_end = start + (end-start+1) * (line_index+1) // len(lines) - 1
-                subtitle = text_object(
-                    "Dialogue_" + shot["id"] + "_" + str(line_index+1),
-                    names.get(line["speaker_id"], line["speaker_id"]) + ": " + line["text"],
-                    (0,-3.55,.42), .17, title_mat
+                line_start = start + (end - start + 1) * line_index // len(lines)
+                line_end = start + (end - start + 1) * (line_index + 1) // len(lines) - 1
+                dialogue_text = "%s: %s" % (
+                    character_names[line["speaker_id"]],
+                    line["text"],
                 )
-                subtitle.keyframe_insert(data_path="hide_render", frame=line_start-1)
-                subtitle.hide_render = False
-                subtitle.keyframe_insert(data_path="hide_render", frame=line_start)
-                subtitle.keyframe_insert(data_path="hide_render", frame=line_end)
-                subtitle.hide_render = True
-                subtitle.keyframe_insert(data_path="hide_render", frame=line_end+1)
-            # The action remains traceable in scene metadata for future semantic animation.
+                subtitle = timed_overlay(
+                    "Dialogue_%s_%s" % (shot["id"], line_index + 1),
+                    dialogue_text,
+                    line_start,
+                    line_end,
+                    .42,
+                    .105,
+                    text_mat,
+                    panel_mat,
+                    2.70,
+                )
+                subtitles[shot["id"]].append({
+                    "start": line_start,
+                    "end": line_end,
+                    "text": subtitle,
+                })
+
             scene["shot_" + shot["id"] + "_action"] = shot["action"]
             scene["shot_" + shot["id"] + "_camera"] = shot["camera"]
-            scene["shot_" + shot["id"] + "_location"] = sc["location"]
+            scene["shot_" + shot["id"] + "_location"] = story_scene["location"]
 
+    # Keep every actor hidden outside the declared timeline.
+    for root, parts, _ in actors.values():
+        for obj in [root] + parts:
+            obj.hide_render = True
+            obj.keyframe_insert(data_path="hide_render", frame=timeline["total_frames"] + 1)
+
+    report = validate_built_scene(scene, timeline, actors, subtitles)
+    return scene, report
+
+
+def render_previews(scene, timeline):
+    scene.render.resolution_x = 360
+    scene.render.resolution_y = 640
+    for story_scene in timeline["scenes"]:
+        for shot in story_scene["shots"]:
+            frame = (shot["frame_start"] + shot["frame_end"]) // 2
+            scene.frame_set(frame)
+            safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", shot["id"])
+            scene.render.filepath = os.path.abspath(os.path.join(OUT, "preview_%s.png" % safe_id))
+            bpy.ops.render.render(write_still=True)
+    first = timeline["scenes"][0]["shots"][0]
+    scene.frame_set((first["frame_start"] + first["frame_end"]) // 2)
+    scene.render.filepath = os.path.abspath(os.path.join(OUT, "preview.png"))
+    bpy.ops.render.render(write_still=True)
+
+
+def main():
+    with open(TIMELINE, encoding="utf-8") as handle:
+        timeline = json.load(handle)
+    scene, report = build_scene(timeline)
+    print("STORY_SCENE_VALID: " + json.dumps(report, ensure_ascii=False))
+    if os.environ.get("STUDIO_VALIDATE_ONLY", "0") == "1":
+        return
     scene.render.filepath = os.path.abspath(os.path.join(OUT, "frame_"))
-    scene.frame_set(1)
     if os.environ.get("STUDIO_PREVIEW", "0") == "1":
-        scene.render.resolution_x = 360
-        scene.render.resolution_y = 640
-        scene.render.filepath = os.path.abspath(os.path.join(OUT, "preview.png"))
-        bpy.ops.render.render(write_still=True)
+        render_previews(scene, timeline)
     else:
         bpy.ops.render.render(animation=True)
 
