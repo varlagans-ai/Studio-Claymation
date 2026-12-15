@@ -2,7 +2,7 @@ name: Render Claymation
 
 on:
   push:
-    branches: [main, rebuild-organic-claymation, feat/story-engine-foundation]
+    branches: [main, rebuild-organic-claymation, feat/story-engine-foundation, feat/character-action-rig-v2]
   pull_request:
     branches: [main]
   workflow_dispatch:
