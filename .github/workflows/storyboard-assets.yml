@@ -17,9 +17,7 @@ jobs:
         with:
           ref: integrate/blender-ai-character-pipeline
       - name: Install Blender
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y blender libegl1 libgl1 python3-numpy
+        run: bash tools/install_ci_dependencies.sh
       - name: Download CC0 starter characters
         run: python3 tools/fetch_story_assets.py
       - name: Validate storyboard template
