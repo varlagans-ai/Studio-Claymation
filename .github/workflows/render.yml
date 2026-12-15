@@ -17,7 +17,7 @@ on:
         default: preview
 
 concurrency:
-  group: studio-claymation-render
+  group: studio-claymation-render-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
