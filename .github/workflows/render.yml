@@ -33,6 +33,8 @@ jobs:
         run: python3 studio/story.py stories/episode_001.json
       - name: Run story engine tests
         run: python3 -m unittest discover -s tests -v
+      - name: Compile story into a frame timeline
+        run: python3 -m studio.timeline stories/episode_001.json --output output/story_timeline.json
       - name: Install Blender and FFmpeg
         run: |
           sudo apt-get update
