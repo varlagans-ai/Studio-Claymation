@@ -284,6 +284,59 @@ class ModelAssetPipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(ModelAssetError, "truncated GLB chunk header"):
                 resolve_model_file(root, "broken.glb")
 
+    def test_accepts_obj_with_local_material_and_texture(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root) / "assets"
+            folder.mkdir()
+            (folder / "albedo.png").write_bytes(b"texture")
+            (folder / "hero.mtl").write_text(
+                "newmtl clay\nKd 1 1 1\nmap_Kd albedo.png\n",
+                encoding="utf-8",
+            )
+            obj = folder / "hero.obj"
+            obj.write_text(
+                "mtllib hero.mtl\n"
+                "v 0 0 0\nv 1 0 0\nv 0 1 0\n"
+                "f 1 2 3\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                resolve_model_file(root, "assets/hero.obj"),
+                obj.resolve(),
+            )
+
+    def test_rejects_obj_with_missing_material_library(self):
+        with tempfile.TemporaryDirectory() as root:
+            obj = Path(root) / "broken.obj"
+            obj.write_text(
+                "mtllib missing.mtl\n"
+                "v 0 0 0\nv 1 0 0\nv 0 1 0\n"
+                "f 1 2 3\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ModelAssetError, "missing or empty"):
+                resolve_model_file(root, "broken.obj")
+
+    def test_rejects_obj_without_faces(self):
+        with tempfile.TemporaryDirectory() as root:
+            obj = Path(root) / "broken.obj"
+            obj.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\n", encoding="utf-8")
+            with self.assertRaisesRegex(ModelAssetError, "vertices and faces"):
+                resolve_model_file(root, "broken.obj")
+
+    def test_accepts_fbx_binary_header(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = Path(root) / "hero.fbx"
+            model.write_bytes(b"Kaydara FBX Binary  \x00\x1a\x00" + b"0" * 32)
+            self.assertEqual(resolve_model_file(root, "hero.fbx"), model.resolve())
+
+    def test_rejects_invalid_fbx_header(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = Path(root) / "broken.fbx"
+            model.write_bytes(b"This is not an FBX container" + b"0" * 8)
+            with self.assertRaisesRegex(ModelAssetError, "invalid FBX header"):
+                resolve_model_file(root, "broken.fbx")
+
     def test_normalizes_transform_defaults_and_custom_values(self):
         refs = collect_model_references(self.story)
         self.assertEqual(refs[0]["transform"]["location"], [0.0, 0.0, 0.0])
