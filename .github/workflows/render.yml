@@ -35,9 +35,7 @@ jobs:
       - name: Validate storyboard engine
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Install Blender and FFmpeg
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y blender ffmpeg libegl1 libgl1 python3-numpy
+        run: bash tools/install_ci_dependencies.sh
       - name: Validate Blender model importer
         run: |
           mkdir -p output
