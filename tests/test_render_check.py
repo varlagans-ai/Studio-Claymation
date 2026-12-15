@@ -96,6 +96,13 @@ class RenderOutputTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "expected 540x960"):
                 validate_frame_sequence(folder, 1)
 
+    def test_frame_sequence_accepts_configured_working_resolution(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            write_minimal_png(folder / "frame_0001.png", 450, 800)
+            result = validate_frame_sequence(folder, 1, (450, 800))
+            self.assertEqual(len(result), 1)
+
     def test_preview_requires_every_story_shot_and_correct_dimensions(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)

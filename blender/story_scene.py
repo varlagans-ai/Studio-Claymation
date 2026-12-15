@@ -691,6 +691,12 @@ def make_scene_props(location, scene_id, start, end, materials):
         # A small gate gives the opening location a recognizable focal prop.
         if "pintu" in phrase or "gerbang" in phrase:
             add(block(scene_id + "_gate", (0, 1.17, .88), (.90, .12, 1.45), wood, .035))
+            for slat_index in range(5):
+                x = -.34 + slat_index * .17
+                add(block(scene_id + "_gate_slat", (x, 1.095, .88), (.035, .035, 1.27), stone, .012))
+            for z in (.30, 1.43):
+                add(block(scene_id + "_gate_brace", (0, 1.075, z), (.80, .045, .055), stone, .018))
+            add(ball(scene_id + "_gate_handle", (.32, 1.02, .88), (.045, .035, .055), flower))
         for x in (-1.85, 1.85):
             bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=.28, radius2=.20, depth=.42, location=(x, .35, .22))
             pot = bpy.context.object
@@ -966,7 +972,7 @@ def build_scene(timeline):
         scene.view_settings.look = "Medium High Contrast"
     os.makedirs(OUT, exist_ok=True)
 
-    floor_mat = clay("Warm handmade ground", (.48, .38, .29))
+    floor_mat = clay("Warm handmade ground", (.55, .45, .34))
     wall_mat = clay("Warm muted garden backdrop", (.27, .32, .25))
     skin = clay("Warm peach skin", (.62, .34, .25), .94, .08)
     hair = clay("Dark sculpted hair", (.035, .022, .018), .97, .10)
@@ -993,13 +999,13 @@ def build_scene(timeline):
     world = bpy.data.worlds.new("Story warm ambience")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (.36, .29, .22, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = .56
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = .66
     scene.world = world
     for name, location, energy, size, color, target in [
         ("Soft golden key", (-3, -4, 6), 620, 4.8, (1, .84, .70), (0, 0, 1.4)),
         ("Warm rim", (3, 1, 4), 440, 3.5, (1, .68, .46), (0, 0, 1.5)),
         ("Face fill", (0, -4, 2.5), 285, 4.0, (1, .94, .86), (0, 0, 1.7)),
-        ("Foreground bounce", (0, -5.5, 1.8), 240, 6.0, (1, .84, .70), (0, -1.2, -.02)),
+        ("Foreground bounce", (0, -6.0, 2.8), 620, 7.5, (1, .88, .76), (0, -2.5, -.02)),
     ]:
         bpy.ops.object.light_add(type="AREA", location=location)
         light = bpy.context.object
@@ -1087,8 +1093,8 @@ def build_scene(timeline):
                 focus_x = (min(positions.values()) + max(positions.values())) / 2
             else:
                 focus_x = 0.0
-            spacing = 1.25
-            group_width = max(1.8, (len(active_ids) - 1) * spacing + 1.55)
+            spacing = 1.12
+            group_width = max(1.75, (len(active_ids) - 1) * spacing + 1.45)
             wide_scale = max(5.5, group_width / CAMERA_ASPECT + .12)
             target_z = 1.35
             if close_up and focus_id is not None:
@@ -1123,8 +1129,8 @@ def build_scene(timeline):
                 story_scene["location"],
                 start,
                 end,
-                3.0 if close_up else 3.35,
-                .115,
+                3.35 if close_up else 3.85,
+                .13,
                 text_mat,
                 panel_mat,
                 max(1.80, min(2.70, shot_scale * CAMERA_ASPECT - .14)),
@@ -1188,7 +1194,19 @@ def render_previews(scene, timeline):
 
 
 def render_full_animation(scene, timeline):
-    """Render numbered PNG frames individually and report progress to the CI log."""
+    """Render numbered PNG frames at a CI-safe working resolution."""
+    width = int(os.environ.get("STUDIO_RENDER_WIDTH", "540"))
+    height = int(os.environ.get("STUDIO_RENDER_HEIGHT", "960"))
+    if width <= 0 or height <= 0 or abs((width / height) - (9.0 / 16.0)) > 0.002:
+        raise RuntimeError("Full-render dimensions must be positive and preserve 9:16")
+    scene.render.resolution_x = width
+    scene.render.resolution_y = height
+    scene.render.resolution_percentage = 100
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = int(os.environ.get("STUDIO_EEVEE_SAMPLES", "4"))
+    print("RENDER_PROFILE: %sx%s at %s samples" % (
+        width, height, os.environ.get("STUDIO_EEVEE_SAMPLES", "4")
+    ), flush=True)
     total = int(timeline["total_frames"])
     for frame in range(1, total + 1):
         scene.frame_set(frame)

@@ -77,16 +77,20 @@ jobs:
         if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/story-engine-foundation' || github.ref == 'refs/heads/feat/character-action-rig-v2' || github.ref == 'refs/heads/feat/true-3d-claymation-renderer'))
         env:
           STUDIO_PREVIEW: "0"
-          STUDIO_EEVEE_SAMPLES: "8"
+          STUDIO_EEVEE_SAMPLES: "4"
+          STUDIO_RENDER_WIDTH: "450"
+          STUDIO_RENDER_HEIGHT: "800"
         run: |
           blender --background --factory-startup --python blender/story_scene.py
           FPS="$(python3 -c 'import json; print(json.load(open("output/story_timeline.json", encoding="utf-8"))["fps"])')"
           TOTAL_FRAMES="$(python3 -c 'import json; print(json.load(open("output/story_timeline.json", encoding="utf-8"))["total_frames"])')"
           ffmpeg -y -framerate "$FPS" -start_number 1 -i output/frame_%04d.png \
-            -frames:v "$TOTAL_FRAMES" -c:v libx264 -pix_fmt yuv420p \
+            -vf "scale=540:960:flags=lanczos,setsar=1" -frames:v "$TOTAL_FRAMES" \
+            -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
             -movflags +faststart output/studio_claymation.mp4
           python3 -m studio.render_check --mode full --timeline output/story_timeline.json \
-            --output-dir output --video output/studio_claymation.mp4
+            --output-dir output --video output/studio_claymation.mp4 \
+            --frame-width "$STUDIO_RENDER_WIDTH" --frame-height "$STUDIO_RENDER_HEIGHT"
 
       - name: Upload finished episode MP4
         if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/story-engine-foundation' || github.ref == 'refs/heads/feat/character-action-rig-v2' || github.ref == 'refs/heads/feat/true-3d-claymation-renderer'))

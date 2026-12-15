@@ -227,6 +227,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=Path, default=Path("output"))
     parser.add_argument("--mode", choices=("preview", "full"), required=True)
     parser.add_argument("--video", type=Path, default=Path("output/studio_claymation.mp4"))
+    parser.add_argument("--frame-width", type=int, default=540)
+    parser.add_argument("--frame-height", type=int, default=960)
     args = parser.parse_args(argv)
     try:
         timeline = json.loads(args.timeline.read_text(encoding="utf-8"))
@@ -234,7 +236,11 @@ def main(argv: list[str] | None = None) -> int:
             previews = validate_previews(args.output_dir, timeline)
             print(f"PREVIEWS_VALID: {len(previews)} PNG files")
         else:
-            frames = validate_frame_sequence(args.output_dir, timeline["total_frames"])
+            frames = validate_frame_sequence(
+                args.output_dir,
+                timeline["total_frames"],
+                (args.frame_width, args.frame_height),
+            )
             video = validate_video(args.video, timeline)
             print(
                 "RENDER_VALID: %s PNG frames; %s"
