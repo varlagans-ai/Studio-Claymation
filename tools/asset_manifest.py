@@ -33,6 +33,12 @@ def _register(registry, asset_type, asset, shot_index):
     description = description.strip()
     prototype = asset.get("prototype")
     model_path = asset.get("model_path")
+    if model_path is not None and (
+        not isinstance(model_path, str) or not model_path.strip()
+    ):
+        raise AssetManifestError(
+            f"{asset_type} id {asset_id!r} model_path must be a non-empty string"
+        )
     if prototype is not None and (
         not isinstance(prototype, str) or not prototype.strip()
     ):
@@ -113,7 +119,12 @@ def build_asset_manifest(storyboard):
                     f"shots[{shot_index}].actions[{action_index}].description is required"
                 )
             character_id = action.get("character_id")
-            if character_id and character_id not in {
+            if not isinstance(character_id, str) or not character_id.strip():
+                raise AssetManifestError(
+                    f"shots[{shot_index}].actions[{action_index}].character_id "
+                    "must be a non-empty string"
+                )
+            if character_id not in {
                 item.get("id") for item in shot.get("characters", [])
             }:
                 raise AssetManifestError(
