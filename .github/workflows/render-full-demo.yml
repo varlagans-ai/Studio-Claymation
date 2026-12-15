@@ -1,0 +1,55 @@
+name: Full Claymation Demo Render
+
+on:
+  push:
+    branches: [integrate/blender-ai-character-pipeline]
+    paths:
+      - .github/workflows/render-full-demo.yml
+
+permissions:
+  contents: read
+
+jobs:
+  render-full-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Python storyboard and production gate
+        run: |
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+          python3 tools/validate_production_readiness.py storyboard/example.json
+
+      - name: Install Blender and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg libegl1 libgl1 python3-numpy
+
+      - name: Validate Blender model import, auto-rig, and prototype animation
+        run: |
+          mkdir -p output
+          blender --background --factory-startup --python tests/blender_model_import_smoke.py
+          blender --background --factory-startup --python tests/blender_auto_rig_smoke.py
+          blender --background --factory-startup --python tests/blender_prototype_animation_smoke.py
+
+      - name: Render complete storyboard frame sequence
+        env:
+          STUDIO_PREVIEW: "0"
+        run: |
+          blender --background --factory-startup --python blender/scene.py
+          FPS=$(python3 -c "import json; print(json.load(open('storyboard/example.json')).get('fps', 24))")
+          ffmpeg -y -framerate "$FPS" -i output/frame_%04d.png -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -movflags +faststart output/studio_claymation.mp4
+          test -s output/studio_claymation.mp4
+
+      - name: Upload full MP4 and animation reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-claymation-full-demo
+          path: |
+            output/studio_claymation.mp4
+            output/animation_clip_report.json
+            output/model_import_report.json
+            output/asset_manifest.json
+          if-no-files-found: error
+          retention-days: 14
