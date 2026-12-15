@@ -1,15 +1,15 @@
 # Studio Claymation
 
-A phone-friendly, GitHub Actions-powered Blender project for producing **general-purpose 3D claymation videos** from story ideas and storyboards.
+A phone-friendly, GitHub Actions-powered Blender storyboard renderer for developing **3D claymation videos** from structured storyboards. It is an extensible production prototype, not yet an unrestricted text-to-video generator.
 
 ## Project goal
 
-- Accept different stories, casts, props, locations, and emotional tones.
+- Provide a storyboard contract for different stories, casts, props, camera plans, and emotional tones.
 - Use a handcrafted 3D plasticine / stop-motion visual language.
 - Support portrait 9:16, landscape 16:9, square 1:1, and 4:5 output.
 - Render through Blender in GitHub Actions, so a local PC is not required.
 
-No animal, character, or single story is mandatory. Each production should define only the characters, props, and environments required by its storyboard.
+A production can define its own cast and props, but each external character/prop needs an actual model file and each external character action needs a matching animation clip. The built-in sample currently covers one hero, one orange tabby, and one miniature-studio environment.
 
 ## Storyboard data layer
 
@@ -76,7 +76,7 @@ python3 tools/threews_generator.py \
 
 A free three.ws account and API key (or OAuth connection) are required for generation; this is not a paid API subscription, but it is not anonymous. The standard free tier returns a textured GLB; `draft` and `high` are optional quality tiers. Usage is rate-limited to 4 generations per minute and 30 per hour per account according to the current documentation. Never commit the API key; keep it in an environment variable or GitHub Actions secret.
 
-After generating a model, reference its repository-relative path from the matching storyboard character/prop using `model_path`. The existing Blender importer then loads it. A generated humanoid remains static until a separate rigging/animation stage is implemented.
+After generating a model, reference its repository-relative path from the matching storyboard character/prop using `model_path`. The Blender importer then checks the file, loads it, and locally auto-rigs unrigged humanoid meshes. Auto-rigging does not create acting: the model still needs a matching animation clip in its file and the storyboard must bind that clip by name.
 
 
 ### Local free auto-rig
