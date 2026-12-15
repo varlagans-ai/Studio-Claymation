@@ -45,7 +45,7 @@ def extract_actor_action(action: str, actor_name: str, character_names: list[str
         search_from = start + len(target)
         while search_from < len(text):
             match = re.search(
-                r"(?<!\\w)" + re.escape(other) + r"(?!\\w)",
+                r"(?<!\w)" + re.escape(other) + r"(?!\w)",
                 text[search_from:],
                 flags=re.IGNORECASE,
             )
