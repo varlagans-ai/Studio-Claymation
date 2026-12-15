@@ -12,7 +12,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.asset_manifest import AssetManifestError, build_asset_manifest
 from tools.model_asset_pipeline import ModelAssetError, resolve_model_file
+from tools.storyboard_engine import StoryboardError, load_storyboard
 
 SUPPORTED_PROTOTYPES = {
     "hero": {"idle_breathe", "look_to_cat", "head_nod"},
@@ -177,6 +179,14 @@ def main() -> int:
     parser.add_argument("storyboard")
     parser.add_argument("--root", default=".")
     args = parser.parse_args()
+    try:
+        storyboard = load_storyboard(args.storyboard)
+        build_asset_manifest(storyboard)
+    except (StoryboardError, AssetManifestError) as exc:
+        print("STORYBOARD_NOT_READY")
+        print(" - " + str(exc))
+        return 2
+
     errors = validate(args.storyboard, args.root)
     if errors:
         print("PRODUCTION_NOT_READY")
