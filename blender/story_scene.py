@@ -837,7 +837,7 @@ def build_scene(timeline):
                 target_z = 1.42 if actors[focus_id][2] == "cat" else 1.72
             else:
                 shot_scale = wide_scale
-            if "over-the-shoulder" in camera_note or "over the shoulder" in camera_note:
+            if close_up and ("over-the-shoulder" in camera_note or "over the shoulder" in camera_note):
                 focus_x += -.25
             camera.location = (focus_x, -10, target_z + 1.55)
             aim(camera, (focus_x, 0, target_z))
@@ -857,7 +857,7 @@ def build_scene(timeline):
                 story_scene["location"],
                 start,
                 end,
-                3.0,
+                3.0 if close_up else 3.35,
                 .115,
                 text_mat,
                 panel_mat,
