@@ -8,7 +8,7 @@ class ActorActionTests(unittest.TestCase):
         self.names = ["Raka", "Sari", "Mimi", "Kiko"]
 
     def test_actor_clause_stops_before_next_character(self):
-        action = "Raka menyingkap daun dengan hati-hati. Sari berjongkok. Mimi mendekati Kiko lalu Kiko keluar perlahan."
+        action = "Raka menyingkap daun dengan hati-hati. Sari berjongkok. Mimi mendekati Kiko, anak kucing kecil yang mengintip dari balik pot, lalu Kiko keluar perlahan."
         self.assertEqual(
             extract_actor_action(action, "Raka", self.names),
             "Raka menyingkap daun dengan hati-hati.",
