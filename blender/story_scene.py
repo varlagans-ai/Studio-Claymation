@@ -378,7 +378,7 @@ def make_scene_props(location, scene_id, start, end, materials):
 
 def active_character_positions(active_ids, actor_records):
     count = len(active_ids)
-    spacing = 0.92
+    spacing = 0.72
     return {
         cid: (index - (count - 1) / 2) * spacing
         for index, cid in enumerate(active_ids)
@@ -386,31 +386,39 @@ def active_character_positions(active_ids, actor_records):
 
 
 def animate_actor(root, cid, character_names, action, start, mid, end, target_x, slot):
+    base_scale = root.scale.copy()
     root.location = (target_x, 0, 0)
     root.rotation_euler = (0, 0, 0)
+    root.scale = base_scale
     root.keyframe_insert(data_path="location", frame=start)
     root.keyframe_insert(data_path="rotation_euler", frame=start)
+    root.keyframe_insert(data_path="scale", frame=start)
     lowered = action.lower()
     name = character_names[cid].lower()
     name_pos = lowered.find(name)
     relevant = lowered[name_pos:name_pos + 70] if name_pos >= 0 else lowered
     group_motion = any(word in lowered for word in ("ketiganya", "semuanya", "mereka berjalan"))
     motion_text = relevant if name_pos >= 0 else (lowered if group_motion else "")
-    if any(word in motion_text for word in ("berjalan", "melangkah", "mendekat", "maju", "mendekati")):
+    if any(word in motion_text for word in ("berjalan", "melangkah", "mendekat", "maju", "mendekati", "keluar", "mengintip")):
         movement = .30
     elif any(word in motion_text for word in ("mundur", "menjauh")):
         movement = -.28
     else:
         movement = .035 if slot % 2 == 0 else -.035
     root.location = (target_x + movement, 0, .035)
-    if any(word in motion_text for word in ("menoleh", "melihat", "menatap", "menoleh")):
+    if any(word in motion_text for word in ("menoleh", "melihat", "menatap")):
         root.rotation_euler.z = -.13 if slot % 2 == 0 else .13
+    if any(word in motion_text for word in ("berjongkok", "menunduk", "jongkok")):
+        root.scale.z = base_scale.z * .82
     root.keyframe_insert(data_path="location", frame=mid)
     root.keyframe_insert(data_path="rotation_euler", frame=mid)
+    root.keyframe_insert(data_path="scale", frame=mid)
     root.location = (target_x, 0, 0)
     root.rotation_euler = (0, 0, 0)
+    root.scale = base_scale
     root.keyframe_insert(data_path="location", frame=end)
     root.keyframe_insert(data_path="rotation_euler", frame=end)
+    root.keyframe_insert(data_path="scale", frame=end)
 
 
 def validate_built_scene(scene, timeline, actors, subtitles):
