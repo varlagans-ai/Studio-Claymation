@@ -5,10 +5,11 @@ This is a safe project-relative asset resolver, not a text-to-3D generator.
 from __future__ import annotations
 
 from pathlib import Path
+import base64
 import json
 import math
 import struct
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, unquote_to_bytes, urlsplit
 
 SUPPORTED_MODEL_EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".blend"}
 
@@ -69,24 +70,49 @@ def _validate_gltf_document(
             if not isinstance(item, dict):
                 raise ModelAssetError(f"{candidate.name}: glTF {kind}[{index}] must be an object")
             uri = item.get("uri")
-            if uri:
-                _resolve_gltf_resource(candidate, project_root, uri)
-            elif kind == "buffers":
-                # Only the GLB's first buffer may be backed by its BIN chunk.
-                if index != 0 or embedded_binary_length is None:
-                    raise ModelAssetError(
-                        f"{candidate.name}: glTF buffers[{index}] has no URI or GLB BIN chunk"
-                    )
+            if kind == "buffers":
                 byte_length = item.get("byteLength")
                 if (
                     isinstance(byte_length, bool)
                     or not isinstance(byte_length, int)
                     or byte_length < 0
-                    or byte_length > embedded_binary_length
                 ):
                     raise ModelAssetError(
-                        f"{candidate.name}: glTF buffers[0].byteLength exceeds its GLB BIN chunk"
+                        f"{candidate.name}: glTF buffers[{index}].byteLength must be a non-negative integer"
                     )
+                if uri:
+                    resource = _resolve_gltf_resource(candidate, project_root, uri)
+                    if resource is not None and resource.stat().st_size < byte_length:
+                        raise ModelAssetError(
+                            f"{candidate.name}: glTF buffer resource {uri!r} is shorter than byteLength"
+                        )
+                    if resource is None:
+                        try:
+                            header, payload = uri.split(",", 1)
+                            if ";base64" in header:
+                                data_size = len(base64.b64decode(payload, validate=True))
+                            else:
+                                data_size = len(unquote_to_bytes(payload))
+                        except (ValueError, base64.binascii.Error) as exc:
+                            raise ModelAssetError(
+                                f"{candidate.name}: invalid data URI for glTF buffers[{index}]"
+                            ) from exc
+                        if data_size < byte_length:
+                            raise ModelAssetError(
+                                f"{candidate.name}: embedded data URI is shorter than byteLength"
+                            )
+                else:
+                    # Only the GLB's first buffer may be backed by its BIN chunk.
+                    if index != 0 or embedded_binary_length is None:
+                        raise ModelAssetError(
+                            f"{candidate.name}: glTF buffers[{index}] has no URI or GLB BIN chunk"
+                        )
+                    if byte_length > embedded_binary_length:
+                        raise ModelAssetError(
+                            f"{candidate.name}: glTF buffers[0].byteLength exceeds its GLB BIN chunk"
+                        )
+            elif uri:
+                _resolve_gltf_resource(candidate, project_root, uri)
             elif "bufferView" not in item:
                 raise ModelAssetError(
                     f"{candidate.name}: glTF images[{index}] is missing its URI/bufferView"
