@@ -290,7 +290,7 @@ class ModelAssetPipelineTests(unittest.TestCase):
             folder.mkdir()
             (folder / "albedo.png").write_bytes(b"texture")
             (folder / "hero.mtl").write_text(
-                "newmtl clay\nKd 1 1 1\nmap_Kd albedo.png\n",
+                "newmtl clay\nKd 1 1 1\nmap_Kd -s 1 1 1 albedo.png\n",
                 encoding="utf-8",
             )
             obj = folder / "hero.obj"
