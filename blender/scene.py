@@ -665,6 +665,10 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
                 prototype_by_id[str(character["id"])] = character["prototype"]
 
     applied = []
+    # Persist the hero's head orientation between adjacent shots. Without this
+    # state, look_to_cat ends turned toward the cat but head_nod resets yaw to
+    # zero on the very next frame, creating a visible snap.
+    hero_yaw_by_id = {}
     for shot_index, shot in enumerate(storyboard.get("shots", []), 1):
         shot_info = next(
             (item for item in timeline.get("shots", [])
@@ -690,11 +694,24 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
             if prototype == "hero":
                 body = bpy.data.objects.get("Unified sculpted hoodie body")
                 head = bpy.data.objects.get("Hero head pivot")
+                current_yaw = hero_yaw_by_id.get(asset_id, 0.0)
                 if clip == "idle_breathe" and body:
                     _key_object_axis(body, "location", 2, frames, [0, .012, .020, .012, 0])
                 elif clip == "look_to_cat" and head:
-                    _key_object_axis(head, "rotation_euler", 2, frames, [0, .035, .075, .075, .075])
+                    target_yaw = .075
+                    _key_object_axis(
+                        head, "rotation_euler", 2, frames,
+                        [current_yaw, current_yaw + (target_yaw-current_yaw)*.45,
+                         target_yaw, target_yaw, target_yaw]
+                    )
+                    hero_yaw_by_id[asset_id] = target_yaw
                 elif clip == "head_nod" and head:
+                    # Preserve the direction established in the prior shot,
+                    # while pitching the shared head assembly up/down.
+                    _key_object_axis(
+                        head, "rotation_euler", 2, frames,
+                        [current_yaw] * len(frames)
+                    )
                     _key_object_axis(head, "rotation_euler", 0, frames, [0, .055, -.020, .025, 0])
                 else:
                     raise RuntimeError(
