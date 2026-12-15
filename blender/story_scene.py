@@ -575,11 +575,11 @@ def build_scene(timeline):
                 if close_up:
                     focus_id = speaker
             focus_x = positions.get(focus_id, 0.0)
-            spacing = .92
-            group_width = max(1.8, (len(active_ids) - 1) * spacing + 1.05)
-            wide_scale = max(5.3, group_width / CAMERA_ASPECT + .12)
+            spacing = .72
+            group_width = max(1.8, (len(active_ids) - 1) * spacing + 1.55)
+            wide_scale = max(5.5, group_width / CAMERA_ASPECT + .12)
             target_z = 1.35
-            if close_up:
+            if close_up and focus_id is not None:
                 shot_scale = 3.95 if actors[focus_id][2] == "cat" else 4.25
                 target_z = 1.42 if actors[focus_id][2] == "cat" else 1.72
             else:
@@ -604,11 +604,11 @@ def build_scene(timeline):
                 story_scene["location"],
                 start,
                 end,
-                3.45,
+                3.0,
                 .115,
                 text_mat,
                 panel_mat,
-                2.70,
+                max(1.80, min(2.70, shot_scale * CAMERA_ASPECT - .14)),
             )
             lines = shot.get("dialogue", [])
             subtitles[shot["id"]] = []
@@ -628,7 +628,7 @@ def build_scene(timeline):
                     .105,
                     text_mat,
                     panel_mat,
-                    2.70,
+                    max(1.80, min(2.70, shot_scale * CAMERA_ASPECT - .14)),
                 )
                 subtitles[shot["id"]].append({
                     "start": line_start,
