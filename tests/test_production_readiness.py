@@ -7,6 +7,14 @@ from tools.validate_production_readiness import validate
 
 
 class ProductionReadinessTests(unittest.TestCase):
+    def test_empty_scene_is_not_production_ready(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "storyboard.json"
+            path.write_text(json.dumps({"shots": [{"characters": [], "props": [], "actions": []}]}), encoding="utf-8")
+            errors = validate(str(path), root)
+            self.assertTrue(any("No character or prop assets" in error for error in errors))
+
     def test_text_only_storyboard_is_not_production_ready(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
