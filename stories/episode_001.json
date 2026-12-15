@@ -10,7 +10,7 @@
   "episode": {
     "id": "episode-001",
     "title": "Suara dari Kebun",
-    "logline": "Tiga sahabat mencari sumber suara aneh di kebun dan menemukan anak kucing yang tersesat.",
+    "logline": "Tiga sahabat menelusuri suara misterius di kebun, menemukan Kiko yang tersesat, lalu membantunya bertemu kembali dengan ibunya.",
     "theme": "kerja sama dan kepedulian"
   },
   "characters": [
@@ -56,6 +56,17 @@
         "butuh pertolongan"
       ],
       "voice_profile": "meongan anak kucing yang kecil dan lembut"
+    },
+    {
+      "id": "induk",
+      "name": "Induk",
+      "visual_profile": "Kucing dewasa berbulu abu-abu sedang dengan belang tabby gelap, dada putih, mata lembut; ukuran tubuh lebih besar daripada Kiko.",
+      "personality": [
+        "penyayang",
+        "waspada",
+        "lembut"
+      ],
+      "voice_profile": "meongan kucing dewasa yang lembut"
     }
   ],
   "scenes": [
@@ -104,8 +115,8 @@
     },
     {
       "id": "scene-002",
-      "location": "sudut kebun dengan semak dan pot bunga",
-      "summary": "Mereka menemukan anak kucing kecil yang bersembunyi di balik pot.",
+      "location": "sudut kebun dengan semak dan pot bunga dekat gerbang",
+      "summary": "Mereka menemukan Kiko yang ketakutan, menenangkannya, lalu membantu Kiko bertemu kembali dengan ibunya.",
       "shots": [
         {
           "id": "shot-003",
@@ -130,6 +141,31 @@
             {
               "speaker_id": "raka",
               "text": "Tenang, kecil. Kami akan membantumu."
+            }
+          ]
+        },
+        {
+          "id": "shot-004",
+          "duration_frames": 96,
+          "camera": "medium wide two-shot, gentle push-in",
+          "characters": [
+            "kiko",
+            "induk",
+            "mimi"
+          ],
+          "action": "Kiko berlari kecil keluar dari balik semak dan menghampiri Induk. Induk merendahkan kepala untuk menyentuh dahi Kiko. Mimi duduk dengan tenang di samping mereka.",
+          "dialogue": [
+            {
+              "speaker_id": "kiko",
+              "text": "Ibu! Aku di sini!"
+            },
+            {
+              "speaker_id": "induk",
+              "text": "Kiko, Ibu mencarimu ke mana-mana."
+            },
+            {
+              "speaker_id": "mimi",
+              "text": "Meong. Syukurlah kalian bertemu lagi."
             }
           ]
         }

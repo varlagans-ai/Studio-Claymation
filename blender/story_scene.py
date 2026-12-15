@@ -100,14 +100,14 @@ def wrap_text(value, width=27):
     return "\n".join(textwrap.wrap(str(value), width=width, break_long_words=True, break_on_hyphens=False))
 
 
-def timed_overlay(name, body, start, end, z, size, text_material, panel_material, panel_width=2.72):
+def timed_overlay(name, body, start, end, z, size, text_material, panel_material, panel_width=2.72, center_x=0.0):
     """Create a subtitle/location card that is hidden outside its own time range."""
     wrapped = wrap_text(body, 27)
     line_count = max(1, wrapped.count("\n") + 1)
     panel_height = max(0.30, 0.18 + line_count * size * 1.30)
     panel = block(
         name + "_panel",
-        (0, -3.05, z),
+        (center_x, -3.05, z),
         (panel_width, 0.055, panel_height),
         panel_material,
         0.045,
@@ -115,7 +115,7 @@ def timed_overlay(name, body, start, end, z, size, text_material, panel_material
     label = text_object(
         name,
         wrapped,
-        (0, -3.09, z),
+        (center_x, -3.09, z),
         size,
         text_material,
     )
@@ -345,6 +345,8 @@ def make_actor(character, index, materials):
         parts = cat_actor(character, root, materials)
         if "anak kucing" in profile or "kitten" in profile:
             root.scale = (.72, .72, .72)
+        elif "kucing dewasa" in profile or "induk" in cid.lower():
+            root.scale = (1.06, 1.06, 1.06)
         kind = "cat"
     else:
         parts = human_actor(character, index, root, materials)
@@ -415,7 +417,7 @@ def make_scene_props(location, scene_id, start, end, materials):
 
 def active_character_positions(active_ids, actor_records):
     count = len(active_ids)
-    spacing = 1.10
+    spacing = 1.25
     return {
         cid: (index - (count - 1) / 2) * spacing
         for index, cid in enumerate(active_ids)
@@ -488,16 +490,16 @@ def animate_actor(root, cid, character_names, action, start, mid, end, target_x,
 
     # Small natural blinks keep faces from looking completely static.
     for eye in rig.get("eyes", []):
-        base_scale = eye.scale.copy()
-        eye.scale = base_scale
+        eye_base_scale = eye.scale.copy()
+        eye.scale = eye_base_scale
         eye.keyframe_insert(data_path="scale", frame=start)
         for fraction in (.32, .72):
             blink_frame = start + round(span * fraction)
-            eye.scale = (base_scale.x, base_scale.y, base_scale.z * .10)
+            eye.scale = (eye_base_scale.x, eye_base_scale.y, eye_base_scale.z * .10)
             eye.keyframe_insert(data_path="scale", frame=blink_frame)
-            eye.scale = base_scale
+            eye.scale = eye_base_scale
             eye.keyframe_insert(data_path="scale", frame=min(end, blink_frame + 2))
-        eye.scale = base_scale
+        eye.scale = eye_base_scale
         eye.keyframe_insert(data_path="scale", frame=end)
 
     root.location = (target_x, 0, 0)
@@ -535,9 +537,25 @@ def validate_built_scene(scene, timeline, actors, subtitles):
             frame = shot["frame_start"]
             scene.frame_set(frame)
             active = {item["id"] for item in shot["characters"]}
-            for cid, (root, parts, _) in actors.items():
+            for cid, (root, parts, kind) in actors.items():
                 if root.hide_render != (cid not in active):
                     raise RuntimeError("Character visibility mismatch for %s at frame %s" % (cid, frame))
+                if cid in active:
+                    scene.frame_set(shot["frame_end"])
+                    profile = str(root.get("visual_profile", "")).lower()
+                    if kind == "cat" and ("anak kucing" in profile or "kitten" in profile):
+                        expected_scale = (0.72, 0.72, 0.72)
+                    elif kind == "cat" and ("kucing dewasa" in profile or "induk" in cid.lower()):
+                        expected_scale = (1.06, 1.06, 1.06)
+                    else:
+                        expected_scale = (1.0, 1.0, 1.0)
+                    actual_scale = tuple(root.scale)
+                    if any(abs(actual - expected) > 0.001 for actual, expected in zip(actual_scale, expected_scale)):
+                        raise RuntimeError(
+                            "Actor %s root scale drifted by shot end: %s (expected %s)"
+                            % (cid, actual_scale, expected_scale)
+                        )
+                    scene.frame_set(frame)
             for subtitle in subtitles.get(shot["id"], []):
                 scene.frame_set(subtitle["start"])
                 if subtitle["text"].hide_render:
@@ -688,8 +706,13 @@ def build_scene(timeline):
                 speaker = shot["dialogue"][0]["speaker_id"]
                 if close_up:
                     focus_id = speaker
-            focus_x = positions.get(focus_id, 0.0)
-            spacing = 1.10
+            if close_up and focus_id is not None:
+                focus_x = positions[focus_id]
+            elif positions:
+                focus_x = (min(positions.values()) + max(positions.values())) / 2
+            else:
+                focus_x = 0.0
+            spacing = 1.25
             group_width = max(1.8, (len(active_ids) - 1) * spacing + 1.55)
             wide_scale = max(5.5, group_width / CAMERA_ASPECT + .12)
             target_z = 1.35
@@ -723,6 +746,7 @@ def build_scene(timeline):
                 text_mat,
                 panel_mat,
                 max(1.80, min(2.70, shot_scale * CAMERA_ASPECT - .14)),
+                center_x=focus_x,
             )
             lines = shot.get("dialogue", [])
             subtitles[shot["id"]] = []
@@ -743,6 +767,7 @@ def build_scene(timeline):
                     text_mat,
                     panel_mat,
                     max(1.80, min(2.70, shot_scale * CAMERA_ASPECT - .14)),
+                    center_x=focus_x,
                 )
                 subtitles[shot["id"]].append({
                     "start": line_start,

@@ -40,6 +40,15 @@ class StoryManifestTests(unittest.TestCase):
         self.assertIn("kiko", third_shot["characters"])
         self.assertTrue(any(line["speaker_id"] == "kiko" for line in third_shot["dialogue"]))
 
+    def test_sample_story_has_a_clear_reunion_resolution(self):
+        reunion = SAMPLE["scenes"][1]["shots"][1]
+        self.assertIn("induk", reunion["characters"])
+        self.assertEqual(
+            [line["speaker_id"] for line in reunion["dialogue"]],
+            ["kiko", "induk", "mimi"],
+        )
+        self.assertIn("bertemu kembali", SAMPLE["episode"]["logline"])
+
     def test_rejects_unknown_speaker(self):
         story = copy.deepcopy(SAMPLE)
         story["scenes"][0]["shots"][0]["dialogue"][0]["speaker_id"] = "ghost"

@@ -20,6 +20,11 @@
       "id": "kiko",
       "name": "Kiko",
       "visual_profile": "Anak kucing kecil berwarna abu-abu muda dengan perut putih, mata bulat ekspresif, dan belang abu-abu gelap; bentuk anak kucing konsisten."
+    },
+    {
+      "id": "induk",
+      "name": "Induk",
+      "visual_profile": "Kucing dewasa berbulu abu-abu sedang dengan belang tabby gelap, dada putih, mata lembut; ukuran tubuh lebih besar daripada Kiko."
     }
   ]
 }

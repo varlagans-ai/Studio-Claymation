@@ -15,9 +15,9 @@ class TimelineTests(unittest.TestCase):
         timeline = compile_timeline(SAMPLE)
         shots = [shot for scene in timeline["scenes"] for shot in scene["shots"]]
         self.assertEqual([(s["frame_start"], s["frame_end"]) for s in shots],
-                         [(1, 96), (97, 168), (169, 288)])
-        self.assertEqual(timeline["total_frames"], 288)
-        self.assertEqual(timeline["duration_seconds"], 12.0)
+                         [(1, 96), (97, 168), (169, 288), (289, 384)])
+        self.assertEqual(timeline["total_frames"], 384)
+        self.assertEqual(timeline["duration_seconds"], 16.0)
 
     def test_keeps_character_identity_and_dialogue_references(self):
         timeline = compile_timeline(SAMPLE)
@@ -33,6 +33,18 @@ class TimelineTests(unittest.TestCase):
             ["raka", "sari", "mimi", "kiko"],
         )
         self.assertEqual(reveal["dialogue"][0]["speaker_id"], "kiko")
+
+    def test_reunion_shot_adds_the_mother_cat(self):
+        timeline = compile_timeline(SAMPLE)
+        reunion = timeline["scenes"][1]["shots"][1]
+        self.assertEqual(
+            [character["id"] for character in reunion["characters"]],
+            ["kiko", "induk", "mimi"],
+        )
+        self.assertEqual(
+            [line["speaker_id"] for line in reunion["dialogue"]],
+            ["kiko", "induk", "mimi"],
+        )
 
     def test_invalid_manifest_cannot_be_compiled(self):
         story = copy.deepcopy(SAMPLE)
