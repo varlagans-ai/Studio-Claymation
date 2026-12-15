@@ -14,8 +14,8 @@ class ActorActionTests(unittest.TestCase):
             "Raka menyingkap daun dengan hati-hati.",
         )
         self.assertEqual(extract_actor_action(action, "Sari", self.names), "Sari berjongkok.")
-        self.assertEqual(extract_actor_action(action, "Mimi", self.names), "Mimi mendekati Kiko lalu")
-        self.assertEqual(extract_actor_action(action, "Kiko", self.names), "Kiko lalu Kiko keluar perlahan.")
+        self.assertEqual(extract_actor_action(action, "Mimi", self.names), "Mimi mendekati")
+        self.assertEqual(extract_actor_action(action, "Kiko", self.names), "Kiko, anak kucing kecil yang mengintip dari balik pot, lalu Kiko keluar perlahan.")
 
     def test_group_action_is_shared_when_actor_is_not_named(self):
         action = "Ketiganya berhenti saat mendengar suara dari kebun; Mimi mengangkat telinga dan menoleh."
@@ -28,6 +28,7 @@ class ActorActionTests(unittest.TestCase):
         cues = classify_action("Mimi mengangkat telinga dan menoleh ke pagar.")
         self.assertFalse(cues["reach"])
         self.assertTrue(cues["turn"])
+        self.assertTrue(cues["ear_raise"])
 
     def test_cues_cover_walk_crouch_wave_and_emotion(self):
         cues = classify_action("Sari berjalan, berjongkok, lalu tersenyum dan melambai.")
