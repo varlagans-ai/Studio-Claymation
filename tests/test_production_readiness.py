@@ -24,6 +24,28 @@ class ProductionReadinessTests(unittest.TestCase):
             errors = validate(str(path), root)
             self.assertTrue(any("No character or prop assets" in error for error in errors))
 
+    def test_unbuilt_location_is_not_production_ready(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            storyboard = {
+                "shots": [{
+                    "location": "A snowy mountain village",
+                    "characters": [
+                        {"id": "hero", "description": "Young man", "prototype": "hero"}
+                    ],
+                    "props": [],
+                    "actions": [{
+                        "character_id": "hero",
+                        "description": "Looks around",
+                        "animation_clip": "head_nod",
+                    }],
+                }]
+            }
+            path = root / "storyboard.json"
+            path.write_text(json.dumps(storyboard), encoding="utf-8")
+            errors = validate(str(path), root)
+            self.assertTrue(any("is not built by the current scene" in error for error in errors))
+
     def test_text_only_storyboard_is_not_production_ready(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
