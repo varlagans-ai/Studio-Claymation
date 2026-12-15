@@ -31,13 +31,33 @@ def _register(registry, asset_type, asset, shot_index):
         )
     asset_id = asset_id.strip()
     description = description.strip()
-    existing = registry.get(asset_id)
-    if existing and existing["description"] != description:
+    prototype = asset.get("prototype")
+    model_path = asset.get("model_path")
+    if prototype is not None and (
+        not isinstance(prototype, str) or not prototype.strip()
+    ):
         raise AssetManifestError(
-            f"{asset_type} id {asset_id!r} has conflicting descriptions"
+            f"{asset_type} id {asset_id!r} prototype must be a non-empty string"
         )
+    if prototype and model_path:
+        raise AssetManifestError(
+            f"{asset_type} id {asset_id!r} cannot define both prototype and model_path"
+        )
+
+    existing = registry.get(asset_id)
+    if existing:
+        for field, value in (("description", description), ("prototype", prototype),
+                             ("model_path", model_path)):
+            if existing.get(field) != value:
+                raise AssetManifestError(
+                    f"{asset_type} id {asset_id!r} has conflicting {field} values"
+                )
     if existing is None:
         existing = {"id": asset_id, "description": description, "used_in_shots": []}
+        if prototype:
+            existing["prototype"] = prototype.strip()
+        if model_path:
+            existing["model_path"] = model_path.strip()
         registry[asset_id] = existing
     if shot_index not in existing["used_in_shots"]:
         existing["used_in_shots"].append(shot_index)
@@ -100,10 +120,21 @@ def build_asset_manifest(storyboard):
                     f"shots[{shot_index}] action references character {character_id!r} "
                     "not listed in that shot"
                 )
-            normalized_actions.append({
+            animation_clip = action.get("animation_clip")
+            if animation_clip is not None and (
+                not isinstance(animation_clip, str) or not animation_clip.strip()
+            ):
+                raise AssetManifestError(
+                    f"shots[{shot_index}].actions[{action_index}].animation_clip "
+                    "must be a non-empty string when provided"
+                )
+            normalized_action = {
                 "character_id": character_id,
                 "description": description.strip(),
-            })
+            }
+            if animation_clip:
+                normalized_action["animation_clip"] = animation_clip.strip()
+            normalized_actions.append(normalized_action)
         shot_actions.append({
             "shot_index": shot_index,
             "name": shot.get("name", f"Shot {shot_index}"),
@@ -111,7 +142,7 @@ def build_asset_manifest(storyboard):
         })
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "story_title": storyboard.get("title", "Untitled"),
         "characters": list(characters.values()),
         "props": list(props.values()),
