@@ -179,6 +179,8 @@ def human_actor(character, index, root, materials):
 
     parts = []
     eye_objects = []
+    head_parts = []
+    brow_objects = []
     arm_pivots = []
     arm_sides = []
     leg_pivots = []
@@ -189,19 +191,24 @@ def human_actor(character, index, root, materials):
         parts.append(obj)
         return obj
 
+    def add_head(obj):
+        add(obj)
+        head_parts.append(obj)
+        return obj
+
     add(ball(cid + "_torso", (0, 0, 1.18), (.43, .31, .62), top))
     # Small neck tucked into the clothing.
     add(ball(cid + "_neck", (0, -.015, 1.77), (.16, .16, .20), skin))
-    add(ball(cid + "_head", (0, -.045, 2.08), (.39, .34, .46), skin))
+    add_head(ball(cid + "_head", (0, -.045, 2.08), (.39, .34, .46), skin))
     for side in (-1, 1):
-        add(ball(cid + "_ear", (side*.385, -.04, 2.09), (.095, .10, .14), skin))
-        eye_white_obj = add(ball(cid + "_eye_white", (side*.145, -.355, 2.13), (.075, .035, .095), eye_white))
-        pupil_obj = add(ball(cid + "_pupil", (side*.145, -.386, 2.13), (.032, .018, .050), dark))
-        glint_obj = add(ball(cid + "_eye_glint", (side*.13, -.402, 2.16), (.014, .009, .018), eye_white))
+        add_head(ball(cid + "_ear", (side*.385, -.04, 2.09), (.095, .10, .14), skin))
+        eye_white_obj = add_head(ball(cid + "_eye_white", (side*.145, -.355, 2.13), (.075, .035, .095), eye_white))
+        pupil_obj = add_head(ball(cid + "_pupil", (side*.145, -.386, 2.13), (.032, .018, .050), dark))
+        glint_obj = add_head(ball(cid + "_eye_glint", (side*.13, -.402, 2.16), (.014, .009, .018), eye_white))
         eye_objects.extend([eye_white_obj, pupil_obj, glint_obj])
         brow = ball(cid + "_eyebrow", (side*.145, -.36, 2.30), (.105, .035, .028), hair)
         brow.rotation_euler[1] = side * .08
-        add(brow)
+        brow_objects.append(brow)
         arm_obj = add(ball(cid + "_arm", (side*.49, -.015, 1.23), (.16, .19, .43), top))
         hand_obj = add(ball(cid + "_hand", (side*.51, -.045, .82), (.12, .13, .13), skin))
         leg_obj = add(ball(cid + "_leg", (side*.19, .02, .40), (.17, .20, .38), pants))
@@ -210,8 +217,8 @@ def human_actor(character, index, root, materials):
         arm_sides.append(side)
         leg_pivots.append(pivot_for_parts(cid + ("_right_leg_joint" if side > 0 else "_left_leg_joint"), root, (side*.19, .02, .66), [leg_obj, shoe_obj]))
         leg_sides.append(side)
-    add(ball(cid + "_nose", (0, -.39, 2.04), (.055, .055, .065), skin))
-    add(curve_tube(cid + "_smile", [(-.085, -.382, 1.91), (0, -.395, 1.89), (.085, -.382, 1.91)], .012, accent))
+    add_head(ball(cid + "_nose", (0, -.39, 2.04), (.055, .055, .065), skin))
+    add_head(curve_tube(cid + "_smile", [(-.085, -.382, 1.91), (0, -.395, 1.89), (.085, -.382, 1.91)], .012, accent))
 
     # Overalls are a separate front bib and straps over a cream shirt.
     if "overall biru" in profile or "overalls" in profile:
@@ -243,22 +250,29 @@ def human_actor(character, index, root, materials):
 
     # Curly fringe and side locks are identity cues for Raka; longer hair for Sari.
     if "hoodie hitam" in profile or cid.lower() == "raka":
-        add(ball(cid + "_hair_cap", (0, .005, 2.43), (.43, .37, .24), hair))
+        add_head(ball(cid + "_hair_cap", (0, .005, 2.43), (.43, .37, .24), hair))
         for row in range(3):
             count = 11 if row < 2 else 7
             for j in range(count):
                 x = (j - (count - 1) / 2) * .073
                 y = -.23 + row * .15
-                add(ball(cid + "_curl", (x, y, 2.43 + row*.045), (.070, .075, .082), hair))
+                add_head(ball(cid + "_curl", (x, y, 2.43 + row*.045), (.070, .075, .082), hair))
     else:
-        add(ball(cid + "_hair_cap", (0, .025, 2.42), (.42, .37, .22), hair))
+        add_head(ball(cid + "_hair_cap", (0, .025, 2.42), (.42, .37, .22), hair))
         if "sebahu" in profile or "bahu" in profile or "panjang" in profile:
             for side in (-1, 1):
-                add(ball(cid + "_long_hair", (side*.31, .015, 2.08), (.13, .22, .48), hair))
+                add_head(ball(cid + "_long_hair", (side*.31, .015, 2.08), (.13, .22, .48), hair))
         for j in range(9):
             x = (j - 4) * .085
-            add(ball(cid + "_fringe", (x, -.29, 2.40), (.07, .07, .10), hair))
+            add_head(ball(cid + "_fringe", (x, -.29, 2.40), (.07, .07, .10), hair))
+    head_pivot = pivot_for_parts(cid + "_head_joint", root, (0, -.045, 2.08), head_parts)
+    brow_pivots = [
+        pivot_for_parts(cid + ("_right_brow_joint" if side > 0 else "_left_brow_joint"), head_pivot, (side*.145, -.315, .22), [brow])
+        for side, brow in zip((-1, 1), brow_objects)
+    ]
     ANIMATION_RIGS[cid] = {
+        "head": head_pivot,
+        "brows": brow_pivots,
         "arms": arm_pivots,
         "arm_sides": arm_sides,
         "legs": leg_pivots,
@@ -286,29 +300,39 @@ def cat_actor(character, root, materials):
     pink = clay(cid + "_ear_pink", (.70, .22, .23), .95, .08)
     parts = []
     eye_objects = []
+    head_parts = []
+    leg_pivots = []
+    leg_sides = []
+    leg_offsets = []
 
     def add(obj):
         obj.parent = root
         parts.append(obj)
         return obj
 
+    def add_head(obj):
+        add(obj)
+        head_parts.append(obj)
+        return obj
+
     add(ball(cid + "_body", (0, .035, .72), (.43, .35, .47), orange))
     add(ball(cid + "_chest", (0, -.22, .78), (.27, .15, .30), cream))
-    add(ball(cid + "_head", (0, -.075, 1.32), (.39, .33, .35), orange))
+    add_head(ball(cid + "_head", (0, -.075, 1.32), (.39, .33, .35), orange))
     for side in (-1, 1):
-        add(ball(cid + "_ear", (side*.25, -.04, 1.61), (.14, .12, .22), orange))
-        add(ball(cid + "_ear_inner", (side*.26, -.145, 1.62), (.075, .025, .12), pink))
-        eye_rim = add(ball(cid + "_eye_rim", (side*.14, -.36, 1.36), (.095, .035, .11), cream))
-        eye_obj = add(ball(cid + "_eye", (side*.14, -.391, 1.36), (.052, .020, .072), dark))
-        eye_glint = add(ball(cid + "_eye_glint", (side*.125, -.407, 1.39), (.014, .008, .016), eye_white))
+        add_head(ball(cid + "_ear", (side*.25, -.04, 1.61), (.14, .12, .22), orange))
+        add_head(ball(cid + "_ear_inner", (side*.26, -.145, 1.62), (.075, .025, .12), pink))
+        eye_rim = add_head(ball(cid + "_eye_rim", (side*.14, -.36, 1.36), (.095, .035, .11), cream))
+        eye_obj = add_head(ball(cid + "_eye", (side*.14, -.391, 1.36), (.052, .020, .072), dark))
+        eye_glint = add_head(ball(cid + "_eye_glint", (side*.125, -.407, 1.39), (.014, .008, .016), eye_white))
         eye_objects.extend([eye_rim, eye_obj, eye_glint])
-        add(ball(cid + "_muzzle", (side*.085, -.375, 1.18), (.12, .065, .075), cream))
-    add(ball(cid + "_nose", (0, -.435, 1.20), (.045, .03, .035), pink))
-    add(curve_tube(cid + "_mouth", [(0, -.42, 1.17), (0, -.425, 1.12), (-.055, -.405, 1.10)], .009, dark))
-    add(curve_tube(cid + "_mouth2", [(0, -.425, 1.12), (.055, -.405, 1.10)], .009, dark))
+        add_head(ball(cid + "_muzzle", (side*.085, -.375, 1.18), (.12, .065, .075), cream))
+    add_head(ball(cid + "_nose", (0, -.435, 1.20), (.045, .03, .035), pink))
+    add_head(curve_tube(cid + "_mouth", [(0, -.42, 1.17), (0, -.425, 1.12), (-.055, -.405, 1.10)], .009, dark))
+    add_head(curve_tube(cid + "_mouth2", [(0, -.425, 1.12), (.055, -.405, 1.10)], .009, dark))
+    open_mouth = add_head(ball(cid + "_mouth_open", (0, -.427, 1.13), (.045, .018, .006), dark))
     for j in range(5):
         x = (j - 2) * .085
-        add(curve_tube(cid + "_forehead_stripe", [(x, -.385, 1.57), (x*.9, -.397, 1.51), (x*.75, -.385, 1.46)], .014, stripe))
+        add_head(curve_tube(cid + "_forehead_stripe", [(x, -.385, 1.57), (x*.9, -.397, 1.51), (x*.75, -.385, 1.46)], .014, stripe))
     for side in (-1, 1):
         for j in range(3):
             z = .55 + j*.13
@@ -318,8 +342,14 @@ def cat_actor(character, root, materials):
                 .018,
                 stripe,
             ))
-        add(ball(cid + "_front_paw", (side*.20, -.22, .16), (.14, .18, .11), orange))
-        add(ball(cid + "_rear_paw", (side*.29, .18, .16), (.15, .18, .11), orange))
+        front_paw = add(ball(cid + "_front_paw", (side*.20, -.22, .16), (.14, .18, .11), orange))
+        rear_paw = add(ball(cid + "_rear_paw", (side*.29, .18, .16), (.15, .18, .11), orange))
+        leg_pivots.append(pivot_for_parts(cid + ("_front_right_leg_joint" if side > 0 else "_front_left_leg_joint"), root, (side*.20, -.22, .25), [front_paw]))
+        leg_sides.append(side)
+        leg_offsets.append(0.0 if side < 0 else math.pi)
+        leg_pivots.append(pivot_for_parts(cid + ("_rear_right_leg_joint" if side > 0 else "_rear_left_leg_joint"), root, (side*.29, .18, .25), [rear_paw]))
+        leg_sides.append(side)
+        leg_offsets.append(math.pi if side < 0 else 0.0)
         for j in range(2):
             add(curve_tube(
                 cid + "_whisker",
@@ -334,7 +364,16 @@ def cat_actor(character, root, materials):
         orange,
     ))
     tail_pivot = pivot_for_parts(cid + "_tail_joint", root, (.33, .17, .55), [tail_obj])
-    ANIMATION_RIGS[cid] = {"tail": tail_pivot, "eyes": eye_objects}
+    head_pivot = pivot_for_parts(cid + "_head_joint", root, (0, -.075, 1.32), head_parts)
+    ANIMATION_RIGS[cid] = {
+        "head": head_pivot,
+        "legs": leg_pivots,
+        "leg_sides": leg_sides,
+        "leg_offsets": leg_offsets,
+        "tail": tail_pivot,
+        "mouth": open_mouth,
+        "eyes": eye_objects,
+    }
     return parts
 
 
