@@ -1,14 +1,20 @@
-"""Fail closed when a full production render would only be a prototype.
+"""Fail closed unless every storyboard asset and action can be rendered.
 
-This check deliberately distinguishes a successful Blender preview from a
-production-ready storyboard. Model descriptions and action prose are metadata;
-they are not substitutes for imported character assets and animation clips.
+Built-in prototypes are deliberate, versioned scene assets. All other characters
+and every prop must resolve to a real project-local model file. A text description
+alone is never treated as geometry or animation.
 """
 from __future__ import annotations
 
 import argparse
 import json
 from pathlib import Path
+
+SUPPORTED_PROTOTYPES = {
+    "hero": {"idle_breathe", "look_to_cat", "head_nod"},
+    "orange_tabby": {"cat_idle", "cat_tail_sway", "cat_blink", "cat_bounce"},
+}
+SUPPORTED_MODEL_EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".blend"}
 
 
 def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
@@ -19,39 +25,76 @@ def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
     if not isinstance(shots, list) or not shots:
         return ["Storyboard must contain at least one shot."]
 
-    character_ids: set[str] = set()
+    root = Path(project_root).resolve()
     assets: dict[tuple[str, str], dict] = {}
-    actions: list[tuple[int, dict]] = []
+    actions: list[tuple[int, dict, dict]] = []
+
     for shot_index, shot in enumerate(shots, 1):
+        if not isinstance(shot, dict):
+            errors.append(f"Shot {shot_index}: entry must be an object.")
+            continue
+        shot_characters: dict[str, dict] = {}
         for kind in ("characters", "props"):
-            for item in shot.get(kind, []):
+            items = shot.get(kind, [])
+            if not isinstance(items, list):
+                errors.append(f"Shot {shot_index}: {kind} must be an array.")
+                continue
+            for item in items:
+                if not isinstance(item, dict):
+                    errors.append(f"Shot {shot_index}: {kind} entries must be objects.")
+                    continue
                 asset_id = str(item.get("id", "")).strip()
                 if not asset_id:
                     errors.append(f"Shot {shot_index}: {kind} entry has no id.")
                     continue
                 if kind == "characters":
-                    character_ids.add(asset_id)
+                    shot_characters[asset_id] = item
                 key = (kind, asset_id)
                 previous = assets.get(key)
-                if previous and previous.get("model_path") != item.get("model_path"):
-                    errors.append(f"{kind[:-1]} {asset_id}: conflicting model_path values.")
-                assets[key] = item
-        for action in shot.get("actions", []):
-            actions.append((shot_index, action))
-            actor = action.get("character_id")
-            if actor and actor not in {
-                str(item.get("id", "")).strip()
-                for item in shot.get("characters", [])
-            }:
-                errors.append(
-                    f"Shot {shot_index}: action actor {actor!r} is not listed in that shot."
-                )
+                if previous:
+                    for field in ("description", "prototype", "model_path"):
+                        if previous.get(field) != item.get(field):
+                            errors.append(
+                                f"{kind[:-1]} {asset_id}: conflicting {field} values."
+                            )
+                else:
+                    assets[key] = item
 
-    if not assets:
-        errors.append("No character or prop assets are defined.")
-    root = Path(project_root).resolve()
+        action_items = shot.get("actions", [])
+        if not isinstance(action_items, list):
+            errors.append(f"Shot {shot_index}: actions must be an array.")
+            continue
+        for action in action_items:
+            if not isinstance(action, dict):
+                errors.append(f"Shot {shot_index}: action entries must be objects.")
+                continue
+            actor = str(action.get("character_id", "")).strip()
+            if not actor or actor not in shot_characters:
+                errors.append(
+                    f"Shot {shot_index}: action actor {actor or '<missing>'!r} "
+                    "is not listed in that shot."
+                )
+                continue
+            actions.append((shot_index, action, shot_characters[actor]))
+
     for (kind, asset_id), item in sorted(assets.items()):
+        prototype = item.get("prototype")
         model_path = item.get("model_path")
+        if prototype:
+            if kind != "characters":
+                errors.append(f"Prop {asset_id}: built-in prototypes are only valid for characters.")
+                continue
+            if prototype not in SUPPORTED_PROTOTYPES:
+                errors.append(
+                    f"Character {asset_id}: unsupported prototype {prototype!r}; "
+                    f"available={sorted(SUPPORTED_PROTOTYPES)}."
+                )
+                continue
+            if model_path:
+                errors.append(
+                    f"Character {asset_id}: choose either a built-in prototype or model_path, not both."
+                )
+            continue
         if not isinstance(model_path, str) or not model_path.strip():
             errors.append(
                 f"{kind[:-1]} {asset_id}: missing model_path; text description alone "
@@ -62,6 +105,11 @@ def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
         if raw.is_absolute() or ".." in raw.parts:
             errors.append(f"{kind[:-1]} {asset_id}: model_path must stay inside the repository.")
             continue
+        if raw.suffix.lower() not in SUPPORTED_MODEL_EXTENSIONS:
+            errors.append(
+                f"{kind[:-1]} {asset_id}: unsupported model format {raw.suffix!r}."
+            )
+            continue
         resolved = (root / raw).resolve()
         try:
             resolved.relative_to(root)
@@ -71,19 +119,21 @@ def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
         if not resolved.is_file() or resolved.stat().st_size < 16:
             errors.append(f"{kind[:-1]} {asset_id}: model file is missing or invalid: {model_path}")
 
-    if actions:
-        missing = [
-            f"shot {shot_index} ({action.get('character_id', 'unknown actor')})"
-            for shot_index, action in actions
-            if not isinstance(action.get("animation_clip"), str)
-            or not action.get("animation_clip", "").strip()
-        ]
-        if missing:
+    for shot_index, action, character in actions:
+        clip = action.get("animation_clip")
+        if not isinstance(clip, str) or not clip.strip():
             errors.append(
-                "Action descriptions are currently metadata only; no animation_clip is "
-                "bound for " + ", ".join(missing) + ". Full MP4 is blocked until the "
-                "rig/action compiler is connected."
+                f"Shot {shot_index} ({character['id']}): missing animation_clip; "
+                "action descriptions are not executable animation."
             )
+            continue
+        prototype = character.get("prototype")
+        if prototype in SUPPORTED_PROTOTYPES and clip not in SUPPORTED_PROTOTYPES[prototype]:
+            errors.append(
+                f"Shot {shot_index} ({character['id']}): clip {clip!r} is unsupported "
+                f"for prototype {prototype!r}; available={sorted(SUPPORTED_PROTOTYPES[prototype])}."
+            )
+
     return errors
 
 
