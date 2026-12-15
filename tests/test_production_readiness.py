@@ -44,6 +44,61 @@ class ProductionReadinessTests(unittest.TestCase):
             path.write_text(json.dumps(storyboard), encoding="utf-8")
             self.assertEqual(validate(str(path), root), [])
 
+    def test_builtin_hero_and_cat_prototypes_are_production_ready(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            storyboard = {
+                "shots": [{
+                    "characters": [
+                        {"id": "hero", "description": "Young man in black hoodie", "prototype": "hero"},
+                        {"id": "cat", "description": "Chubby orange tabby", "prototype": "orange_tabby"},
+                    ],
+                    "props": [],
+                    "actions": [
+                        {"character_id": "hero", "description": "Looks at the cat", "animation_clip": "look_to_cat"},
+                        {"character_id": "cat", "description": "Swishes its tail", "animation_clip": "cat_tail_sway"},
+                    ],
+                }]
+            }
+            path = root / "storyboard.json"
+            path.write_text(json.dumps(storyboard), encoding="utf-8")
+            self.assertEqual(validate(str(path), root), [])
+
+    def test_prototype_rejects_unknown_motion(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            storyboard = {
+                "shots": [{
+                    "characters": [{"id": "hero", "description": "Young man", "prototype": "hero"}],
+                    "props": [],
+                    "actions": [{"character_id": "hero", "description": "Flies", "animation_clip": "fly"}],
+                }]
+            }
+            path = root / "storyboard.json"
+            path.write_text(json.dumps(storyboard), encoding="utf-8")
+            errors = validate(str(path), root)
+            self.assertTrue(any("unsupported for prototype" in error for error in errors))
+
+    def test_prototype_and_model_path_cannot_be_combined(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = root / "hero.glb"
+            model.write_bytes(b"glTF" + b"0" * 24)
+            storyboard = {
+                "shots": [{
+                    "characters": [{
+                        "id": "hero", "description": "Young man", "prototype": "hero",
+                        "model_path": "hero.glb",
+                    }],
+                    "props": [],
+                    "actions": [{"character_id": "hero", "description": "Idle", "animation_clip": "idle_breathe"}],
+                }]
+            }
+            path = root / "storyboard.json"
+            path.write_text(json.dumps(storyboard), encoding="utf-8")
+            errors = validate(str(path), root)
+            self.assertTrue(any("either a built-in prototype" in error for error in errors))
+
     def test_path_traversal_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
