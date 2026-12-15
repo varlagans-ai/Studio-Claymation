@@ -68,8 +68,8 @@ jobs:
           mkdir -p output
           blender --background --factory-startup --python blender/scene.py
           test -s output/preview.png
-          python3 -c "import json; p=json.load(open('output/render_profile.json')); assert p['purpose']=='per_shot_preview', p; assert p['output_width']==360 and p['output_height']==640, p; assert p['frame_count']==SHOT_COUNT and p['storyboard_frame_count']==192, p; assert len(p['rendered_frame_numbers'])==SHOT_COUNT, p; print('PREVIEW_PROFILE_VALIDATED', p)"
-          SHOT_COUNT=$(python3 -c "import json; print(len(json.load(open('${STUDIO_STORYBOARD:-storyboard/example.json}'))['shots']))")
+          python3 -c "import json; p=json.load(open('output/render_profile.json')); expected=int('$EXPECTED_STORYBOARD_FRAMES'); count=int('$SHOT_COUNT'); assert p['purpose']=='per_shot_preview', p; assert p['output_width']==360 and p['output_height']==640, p; assert p['frame_count']==count and p['storyboard_frame_count']==expected, p; assert len(p['rendered_frame_numbers'])==count, p; print('PREVIEW_PROFILE_VALIDATED', p)"
+          read SHOT_COUNT EXPECTED_STORYBOARD_FRAMES <<< "$(python3 -c "from tools.storyboard_engine import load_storyboard, compile_timeline; t=compile_timeline(load_storyboard('${STUDIO_STORYBOARD:-storyboard/example.json}')); print(len(t['shots']), t['frame_end'])")"
           for ((index=2; index<=SHOT_COUNT; index++)); do
             printf -v shot_file "output/shot_preview_%02d.png" "$index"
             test -s "$shot_file"
