@@ -208,6 +208,7 @@ def human_actor(character, index, root, materials):
         eye_objects.extend([eye_white_obj, pupil_obj, glint_obj])
         brow = ball(cid + "_eyebrow", (side*.145, -.36, 2.30), (.105, .035, .028), hair)
         brow.rotation_euler[1] = side * .08
+        add(brow)
         brow_objects.append(brow)
         arm_obj = add(ball(cid + "_arm", (side*.49, -.015, 1.23), (.16, .19, .43), top))
         hand_obj = add(ball(cid + "_hand", (side*.51, -.045, .82), (.12, .13, .13), skin))
