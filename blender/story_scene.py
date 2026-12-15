@@ -301,6 +301,7 @@ def cat_actor(character, root, materials):
     parts = []
     eye_objects = []
     head_parts = []
+    ear_objects = []
     leg_pivots = []
     leg_sides = []
     leg_offsets = []
@@ -319,8 +320,9 @@ def cat_actor(character, root, materials):
     add(ball(cid + "_chest", (0, -.22, .78), (.27, .15, .30), cream))
     add_head(ball(cid + "_head", (0, -.075, 1.32), (.39, .33, .35), orange))
     for side in (-1, 1):
-        add_head(ball(cid + "_ear", (side*.25, -.04, 1.61), (.14, .12, .22), orange))
-        add_head(ball(cid + "_ear_inner", (side*.26, -.145, 1.62), (.075, .025, .12), pink))
+        ear = add_head(ball(cid + "_ear", (side*.25, -.04, 1.61), (.14, .12, .22), orange))
+        inner_ear = add_head(ball(cid + "_ear_inner", (side*.26, -.145, 1.62), (.075, .025, .12), pink))
+        ear_objects.append((side, ear, inner_ear))
         eye_rim = add_head(ball(cid + "_eye_rim", (side*.14, -.36, 1.36), (.095, .035, .11), cream))
         eye_obj = add_head(ball(cid + "_eye", (side*.14, -.391, 1.36), (.052, .020, .072), dark))
         eye_glint = add_head(ball(cid + "_eye_glint", (side*.125, -.407, 1.39), (.014, .008, .016), eye_white))
@@ -329,7 +331,7 @@ def cat_actor(character, root, materials):
     add_head(ball(cid + "_nose", (0, -.435, 1.20), (.045, .03, .035), pink))
     add_head(curve_tube(cid + "_mouth", [(0, -.42, 1.17), (0, -.425, 1.12), (-.055, -.405, 1.10)], .009, dark))
     add_head(curve_tube(cid + "_mouth2", [(0, -.425, 1.12), (.055, -.405, 1.10)], .009, dark))
-    open_mouth = add_head(ball(cid + "_mouth_open", (0, -.427, 1.13), (.045, .018, .006), dark))
+    open_mouth = add_head(ball(cid + "_mouth_open", (0, -.427, 1.13), (.045, .018, .003), dark))
     for j in range(5):
         x = (j - 2) * .085
         add_head(curve_tube(cid + "_forehead_stripe", [(x, -.385, 1.57), (x*.9, -.397, 1.51), (x*.75, -.385, 1.46)], .014, stripe))
@@ -365,8 +367,13 @@ def cat_actor(character, root, materials):
     ))
     tail_pivot = pivot_for_parts(cid + "_tail_joint", root, (.33, .17, .55), [tail_obj])
     head_pivot = pivot_for_parts(cid + "_head_joint", root, (0, -.075, 1.32), head_parts)
+    ear_pivots = [
+        (pivot_for_parts(cid + ("_right_ear_joint" if side > 0 else "_left_ear_joint"), head_pivot, (side*.25, .035, .29), [ear, inner]), side)
+        for side, ear, inner in ear_objects
+    ]
     ANIMATION_RIGS[cid] = {
         "head": head_pivot,
+        "ears": ear_pivots,
         "legs": leg_pivots,
         "leg_sides": leg_sides,
         "leg_offsets": leg_offsets,
@@ -536,6 +543,14 @@ def animate_actor(root, cid, character_names, action, start, mid, end, target_x,
             head.rotation_euler = (pitch, yaw, roll)
             head.keyframe_insert(data_path="rotation_euler", frame=frame)
 
+    for ear, side in rig.get("ears", []):
+        for frame in sample_frames:
+            t = (frame - start) / span
+            pulse = math.sin(math.pi * t)
+            perk = .24 * pulse if cues["ear_raise"] or cues["curious"] else .025 * math.sin(math.tau * t)
+            ear.rotation_euler = (perk, side * .06 * pulse, 0.0)
+            ear.keyframe_insert(data_path="rotation_euler", frame=frame)
+
     for brow in rig.get("brows", []):
         base_location = brow.location.copy()
         for frame in sample_frames:
@@ -559,7 +574,7 @@ def animate_actor(root, cid, character_names, action, start, mid, end, target_x,
         if cues["meow"] or dialogue_text:
             for fraction, amount in ((0, .15), (.20, 1.0), (.42, .15), (.62, 1.0), (.82, .15), (1, .15)):
                 frame = start + round(span * fraction)
-                mouth.scale = (base_mouth_scale.x, base_mouth_scale.y, max(.001, base_mouth_scale.z * amount))
+                mouth.scale = (base_mouth_scale.x, base_mouth_scale.y, max(.001, base_mouth_scale.z * (4.0 if amount >= 1.0 else amount)))
                 mouth.keyframe_insert(data_path="scale", frame=frame)
         else:
             mouth.scale = base_mouth_scale
@@ -598,6 +613,14 @@ def validate_built_scene(scene, timeline, actors, subtitles):
     actual_actor_ids = {record[0]["character_id"] for record in actors.values()}
     if actual_actor_ids != expected_actor_ids:
         raise RuntimeError("Blender actor registry does not match the story character registry")
+    for cid, (_, _, kind) in actors.items():
+        rig = ANIMATION_RIGS.get(cid, {})
+        if not rig.get("head") or len(rig.get("eyes", [])) < 2:
+            raise RuntimeError("Character %s is missing its head or eye rig" % cid)
+        if kind == "human" and (len(rig.get("arms", [])) != 2 or len(rig.get("legs", [])) != 2 or len(rig.get("brows", [])) != 2):
+            raise RuntimeError("Human character %s has an incomplete limb or brow rig" % cid)
+        if kind == "cat" and (len(rig.get("legs", [])) != 4 or len(rig.get("ears", [])) != 2 or not rig.get("tail") or not rig.get("mouth")):
+            raise RuntimeError("Cat character %s has an incomplete paw, ear, tail, or mouth rig" % cid)
     expected_dialogue = sum(
         len(shot.get("dialogue", []))
         for story_scene in timeline["scenes"]
