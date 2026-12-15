@@ -108,5 +108,38 @@ bpy.context.scene.frame_set(25)
 assert not model_obj.hide_render, "Model should be visible in its assigned shot"
 bpy.context.scene.frame_set(49)
 assert model_obj.hide_render, "Model should be hidden after its assigned shot"
+# An armature object by itself is not enough. Reject a model whose mesh
+# has no vertex weights and no usable armature modifier.
+bad_model_path = output / "unskinned_model_smoke.blend"
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+unskinned_mesh = bpy.context.object
+bpy.ops.object.armature_add(location=(0, 0, 0))
+unskinned_rig = bpy.context.object
+unskinned_mesh.parent = unskinned_rig
+unskinned_mesh.matrix_parent_inverse = unskinned_rig.matrix_world.inverted()
+bpy.data.libraries.write(str(bad_model_path), {unskinned_mesh, unskinned_rig})
+bpy.data.objects.remove(unskinned_mesh, do_unlink=True)
+bpy.data.objects.remove(unskinned_rig, do_unlink=True)
+
+bad_storyboard = {
+    "shots": [{
+        "characters": [{
+            "id": "unskinned_character",
+            "description": "Invalid unskinned test actor",
+            "model_path": "output/unskinned_model_smoke.blend",
+        }],
+        "props": [],
+        "actions": [],
+    }]
+}
+try:
+    import_storyboard_models(bad_storyboard, ROOT)
+except RuntimeError as exc:
+    assert "not actually skinned" in str(exc), str(exc)
+else:
+    raise AssertionError("An unskinned armature was incorrectly accepted as a rigged character")
+finally:
+    bad_model_path.unlink(missing_ok=True)
+
 print("BLENDER_MODEL_IMPORT_SMOKE_OK", report)
 model_path.unlink(missing_ok=True)
