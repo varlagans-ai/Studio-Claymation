@@ -228,6 +228,42 @@ class ModelAssetPipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(ModelAssetError, "missing or empty"):
                 resolve_model_file(root, "broken.gltf")
 
+    def test_accepts_gltf_with_valid_local_resources(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root) / "assets"
+            folder.mkdir()
+            (folder / "mesh.bin").write_bytes(b"binary-mesh-data")
+            (folder / "albedo.png").write_bytes(b"image-data")
+            model = folder / "hero.gltf"
+            model.write_text(json.dumps({
+                "asset": {"version": "2.0"},
+                "buffers": [{"uri": "mesh.bin", "byteLength": 16}],
+                "images": [{"uri": "albedo.png"}],
+            }), encoding="utf-8")
+            self.assertEqual(
+                resolve_model_file(root, "assets/hero.gltf"),
+                model.resolve(),
+            )
+
+    def test_rejects_gltf_resource_path_traversal(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = Path(root) / "broken.gltf"
+            model.write_text(json.dumps({
+                "asset": {"version": "2.0"},
+                "buffers": [{"uri": "../outside.bin", "byteLength": 12}],
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ModelAssetError, "unsafe external resource path"):
+                resolve_model_file(root, "broken.gltf")
+
+    def test_rejects_glb_with_truncated_chunk_header(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = Path(root) / "broken.glb"
+            chunk = struct.pack("<I", 4)  # chunk type is missing
+            total = 12 + len(chunk)
+            model.write_bytes(b"glTF" + struct.pack("<II", 2, total) + chunk)
+            with self.assertRaisesRegex(ModelAssetError, "truncated GLB chunk header"):
+                resolve_model_file(root, "broken.glb")
+
     def test_normalizes_transform_defaults_and_custom_values(self):
         refs = collect_model_references(self.story)
         self.assertEqual(refs[0]["transform"]["location"], [0.0, 0.0, 0.0])
