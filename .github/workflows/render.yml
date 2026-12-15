@@ -64,6 +64,8 @@ jobs:
           mkdir -p output
           blender --background --factory-startup --python blender/scene.py
           test -s output/preview.png
+          test -s output/shot_preview_02.png
+          test -s output/shot_preview_03.png
           cp output/preview.png output/integrated-scene-preview.png
       - name: Render full integrated animation
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
@@ -88,6 +90,7 @@ jobs:
           name: studio-claymation-prototype-preview
           path: |
             output/integrated-scene-preview.png
+            output/shot_preview_*.png
             output/head_diagnostics.json
             output/asset_manifest.json
             output/model_import_report.json
