@@ -38,6 +38,7 @@ for part_name in ("Single tapered sculpted face", "Eye white", "Unified dark cla
 
 eyes = [obj for obj in bpy.context.scene.objects if obj.name.startswith("Cat eye")]
 assert len(eyes) == 2, f"Expected two cat eyes, got {len(eyes)}"
+eye_base_z = [eye.scale.z for eye in eyes]
 assert all(eye.animation_data and eye.animation_data.action for eye in eyes), (
     "Cat blink keys were not generated for both eyes"
 )
@@ -76,9 +77,10 @@ scene.frame_set(169)
 assert abs(head_pivot.rotation_euler.x - (-0.020)) < 1e-4, (
     f"Head nod keyframe missing at shot 3 midpoint: {head_pivot.rotation_euler.x}"
 )
-assert all(abs(eye.scale.z / eye.scale.x - 0.10) < 1e-3 for eye in eyes), (
-    "Cat blink does not close both eyes at the action midpoint"
-)
+assert all(
+    abs(eye.scale.z / base_z - 0.10) < 1e-3
+    for eye, base_z in zip(eyes, eye_base_z)
+), "Cat blink does not close both eyes at the action midpoint"
 
 # The tail's animated local location must move during shot 2 and return at the cut.
 tail = bpy.data.objects.get("Curled tabby tail")
