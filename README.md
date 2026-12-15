@@ -39,15 +39,6 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 GitHub Actions runs the Python tests, Blender auto-rig smoke test, built-in prototype animation smoke test, and a rendered preview on pushes to the development branch. A full MP4 can be requested from the `Render Claymation` workflow after the production-readiness gate passes.
 
-Run the automated storyboard tests locally with:
-
-```bash
-python3 -m unittest discover -s tests -p 'test_*.py' -v
-```
-
-GitHub Actions runs the same tests before the Blender render.
-
-
 ## Optional external 3D model files
 
 A storyboard character or prop can reference a model file already stored inside the repository:
