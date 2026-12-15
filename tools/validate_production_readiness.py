@@ -28,6 +28,7 @@ def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
     root = Path(project_root).resolve()
     assets: dict[tuple[str, str], dict] = {}
     actions: list[tuple[int, dict, dict]] = []
+    prototype_ids: dict[str, set[str]] = {}
 
     for shot_index, shot in enumerate(shots, 1):
         if not isinstance(shot, dict):
@@ -49,6 +50,9 @@ def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
                     continue
                 if kind == "characters":
                     shot_characters[asset_id] = item
+                    prototype = item.get("prototype")
+                    if prototype:
+                        prototype_ids.setdefault(str(prototype), set()).add(asset_id)
                 key = (kind, asset_id)
                 previous = assets.get(key)
                 if previous:
@@ -80,9 +84,28 @@ def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
     if not assets:
         errors.append("No character or prop assets are defined.")
 
+    # Each built-in prototype currently represents one concrete scene model.
+    # Reusing it for two IDs would animate/show the same mesh as two actors.
+    for prototype, ids in sorted(prototype_ids.items()):
+        if len(ids) > 1:
+            errors.append(
+                f"Built-in prototype {prototype!r} is referenced by multiple character IDs "
+                f"{sorted(ids)}; only one instance is available per prototype."
+            )
+
     for (kind, asset_id), item in sorted(assets.items()):
         prototype = item.get("prototype")
         model_path = item.get("model_path")
+        if prototype is not None and (
+            not isinstance(prototype, str) or not prototype.strip()
+        ):
+            errors.append(f"{kind[:-1]} {asset_id}: prototype must be a non-empty string.")
+            continue
+        if model_path is not None and (
+            not isinstance(model_path, str) or not model_path.strip()
+        ):
+            errors.append(f"{kind[:-1]} {asset_id}: model_path must be a non-empty string.")
+            continue
         if prototype:
             if kind != "characters":
                 errors.append(f"Prop {asset_id}: built-in prototypes are only valid for characters.")
