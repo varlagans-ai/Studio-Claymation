@@ -1000,9 +1000,21 @@ def main():
     scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=120; scene.render.fps=24
     engines={i.identifier for i in scene.render.bl_rna.properties["engine"].enum_items}
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
-    scene.render.resolution_x=540; scene.render.resolution_y=960; scene.render.resolution_percentage=100
+    scene.render.resolution_x=540; scene.render.resolution_y=960
+    render_percentage = int(os.environ.get("STUDIO_RENDER_PERCENTAGE", "100"))
+    render_samples = int(os.environ.get("STUDIO_RENDER_SAMPLES", "16"))
+    if not 25 <= render_percentage <= 100:
+        raise ValueError("STUDIO_RENDER_PERCENTAGE must be between 25 and 100")
+    if not 1 <= render_samples <= 64:
+        raise ValueError("STUDIO_RENDER_SAMPLES must be between 1 and 64")
+    scene.render.resolution_percentage = render_percentage
     apply_storyboard_timeline(scene, cam)
-    if hasattr(scene,"eevee") and hasattr(scene.eevee,"taa_render_samples"): scene.eevee.taa_render_samples=16
+    if hasattr(scene,"eevee") and hasattr(scene.eevee,"taa_render_samples"):
+        scene.eevee.taa_render_samples = render_samples
+    print(
+        f"RENDER_PROFILE resolution={scene.render.resolution_x}x{scene.render.resolution_y} "
+        f"percentage={render_percentage} samples={render_samples}"
+    )
     scene.render.image_settings.file_format="PNG"; scene.render.image_settings.color_mode="RGB"; scene.render.filepath=os.path.abspath("output/frame_")
     scene.render.film_transparent=False; scene.view_settings.view_transform="Standard"; scene.view_settings.look="Medium High Contrast"
     scene.camera.data.dof.use_dof=False
