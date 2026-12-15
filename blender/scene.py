@@ -249,25 +249,28 @@ def man(M):
         pts=[(xx,-.27,3.12),(xx-.035,-.18,3.19),(xx+.015,-.06,3.22),(xx+.07,.08,3.17),(xx+.10,.16,3.10)]
         stroke("Swept crown clay lock",pts,hair,.050)
 
+    # Keep the approved human hero separate from the companion for shot-level visibility.
+    human_objects = set(bpy.data.objects) - existing_objects
+
     # Companion cat: compact seated silhouette, fully inside the portrait frame.
     cx=.56
     cat_orange=clay("Orange tabby clay",(.78,.255,.055),.97,.07)
     cat_cream=clay("Warm cream muzzle",(.91,.70,.48),.96,.04)
     cat_stripe=clay("Burnt orange stripes",(.30,.075,.025),.96,.03)
     cat_pink=clay("Cat nose pink",(.62,.20,.18),.9,.02)
-    organic_metaball("Plump orange tabby body",[
+    cat_body = organic_metaball("Plump orange tabby body",[
         ((cx,.12,.35),.30,2.0),((cx-.15,.09,.34),.24,2.0),((cx+.15,.09,.34),.24,2.0)],cat_orange,.026)
     # Four short visible paws anchor the body to the floor.
     for side in (-1,1):
         for front in (-1,1):
             ball("Tabby rounded paw",(cx+side*.17,-.12 if front<0 else .22,.105),(.105,.13,.105),cat_orange,32,20)
-    organic_metaball("Rounded tabby head",[
+    cat_head = organic_metaball("Rounded tabby head",[
         ((cx,-.12,.72),.245,2.0),((cx-.085,-.13,.72),.17,2.0),((cx+.085,-.13,.72),.17,2.0)],cat_orange,.026)
     for side in (-1,1):
         organic_metaball("Soft triangular cat ear",[
             ((cx+side*.16,-.12,.88),.125,2.0),((cx+side*.18,-.12,.98),.075,2.0)],cat_orange,.024)
         ball("Cat inner ear",(cx+side*.18,-.235,.93),(.036,.016,.060),cat_pink,24,16)
-        ball("Cat eye",(cx+side*.09,-.345,.75),(.034,.014,.022),dark,24,16)
+        cat_eye = ball("Cat eye",(cx+side*.09,-.345,.75),(.034,.014,.022),dark,24,16)
         ball("Cat muzzle",(cx+side*.045,-.35,.65),(.060,.028,.045),cat_cream,28,20)
     ball("Cat nose",(cx,-.378,.67),(.024,.016,.019),cat_pink,20,12)
     for j in range(5):
@@ -277,17 +280,19 @@ def man(M):
         for j in range(3):
             z=.27+j*.075
             stroke("Tabby flank marking",[(cx+side*.19,-.10,z),(cx+side*.265,-.06,z+.04)],cat_stripe,.013)
-    stroke("Curled tabby tail",[(cx+.22,.18,.31),(cx+.37,.18,.42),(cx+.40,.12,.58),(cx+.32,.04,.65)],cat_orange,.045)
+    cat_tail = stroke("Curled tabby tail",[(cx+.22,.18,.31),(cx+.37,.18,.42),(cx+.40,.12,.58),(cx+.32,.04,.65)],cat_orange,.045)
 
-    # Gentle breathing and head movement for the blocking animation.
-    torso=bpy.data.objects.get("Unified sculpted hoodie body")
-    for frame,offset in ((1,0),(18,.025),(36,0),(54,.025),(72,0),(90,.025),(108,0),(120,0)):
-        torso.location.z=offset; torso.keyframe_insert(data_path="location",frame=frame)
-    animate_rotation(head,[(1,(0,0,0)),(28,(0,0,.025)),(52,(0,0,-.025)),(78,(0,0,.015)),(120,(0,0,0))])
+    # Prototype objects are tagged so the storyboard can address and animate them.
+    created_objects = set(bpy.data.objects) - existing_objects
+    cat_objects = created_objects - human_objects
+    for obj in human_objects:
+        obj["studio_prototype"] = "hero"
+    for obj in cat_objects:
+        obj["studio_prototype"] = "orange_tabby"
 
     prototype_collection=bpy.data.collections.new("Prototype Character")
     bpy.context.scene.collection.children.link(prototype_collection)
-    for obj in set(bpy.data.objects)-existing_objects:
+    for obj in created_objects:
         for old in list(obj.users_collection): old.objects.unlink(obj)
         prototype_collection.objects.link(obj)
 
@@ -448,11 +453,6 @@ def import_storyboard_models(storyboard, project_root, timeline=None):
             "used_in_shots": record["used_in_shots"],
         })
 
-    if any(item["type"] == "character" for item in imported_report):
-        prototype = bpy.data.collections.get("Prototype Character")
-        if prototype:
-            for obj in prototype.objects:
-                obj.hide_render = True
     return imported_report
 
 def environment(M):
@@ -509,6 +509,12 @@ def apply_storyboard_animation_clips(storyboard, timeline, imported_report):
             if not clip_name:
                 continue
             asset_id = action_spec.get("character_id")
+            prototype_ids = {
+                str(item.get("id")) for shot_data in storyboard.get("shots", [])
+                for item in shot_data.get("characters", []) if item.get("prototype")
+            }
+            if asset_id in prototype_ids:
+                continue
             if asset_id not in reports:
                 raise RuntimeError(
                     f"Shot {shot_index}: no imported character asset for {asset_id!r}"
@@ -559,6 +565,157 @@ def apply_storyboard_animation_clips(storyboard, timeline, imported_report):
     return applied
 
 
+def _shot_key_frames(start, end):
+    span = max(0, int(end) - int(start))
+    return [
+        int(start),
+        int(start + round(span * .25)),
+        int(start + round(span * .50)),
+        int(start + round(span * .75)),
+        int(end),
+    ]
+
+
+def _key_object_axis(obj, data_path, axis, key_frames, values, multiply=False):
+    baseline = getattr(obj, data_path).copy()
+    for frame, value in zip(key_frames, values):
+        updated = baseline.copy()
+        updated[axis] = baseline[axis] * value if multiply else baseline[axis] + value
+        setattr(obj, data_path, updated)
+        obj.keyframe_insert(data_path=data_path, frame=int(frame))
+    setattr(obj, data_path, baseline)
+
+
+def apply_storyboard_prototype_assets(storyboard, timeline):
+    """Show only built-in prototype characters referenced by each shot."""
+    used_by_prototype = {"hero": set(), "orange_tabby": set()}
+    ids_by_prototype = {}
+    for shot_index, shot in enumerate(storyboard.get("shots", []), 1):
+        for character in shot.get("characters", []):
+            prototype = character.get("prototype")
+            if prototype not in used_by_prototype:
+                continue
+            used_by_prototype[prototype].add(shot_index)
+            ids_by_prototype.setdefault(prototype, set()).add(str(character["id"]))
+
+    shot_frames = timeline.get("shots", [])
+    boundaries = {int(timeline.get("frame_start", 1))}
+    for shot in shot_frames:
+        boundaries.add(int(shot["start_frame"]))
+        boundaries.add(int(shot["end_frame"]) + 1)
+
+    report = []
+    for prototype, used_shots in used_by_prototype.items():
+        objects = [
+            obj for obj in bpy.context.scene.objects
+            if obj.get("studio_prototype") == prototype
+        ]
+        for obj in objects:
+            for frame in sorted(boundaries):
+                active_shot = next(
+                    (shot for shot in shot_frames
+                     if shot["start_frame"] <= frame <= shot["end_frame"]),
+                    None,
+                )
+                visible = bool(
+                    active_shot and active_shot["shot_index"] in used_shots
+                )
+                obj.hide_render = not visible
+                obj.keyframe_insert(data_path="hide_render", frame=frame)
+        if used_shots:
+            report.append({
+                "type": "character",
+                "id": ", ".join(sorted(ids_by_prototype.get(prototype, set()))),
+                "prototype": prototype,
+                "object_count": len(objects),
+                "used_in_shots": sorted(used_shots),
+            })
+    return report
+
+
+def apply_storyboard_prototype_clips(storyboard, timeline):
+    """Create local keyframed performances for the bundled hero and tabby."""
+    prototype_by_id = {}
+    for shot in storyboard.get("shots", []):
+        for character in shot.get("characters", []):
+            if character.get("prototype"):
+                prototype_by_id[str(character["id"])] = character["prototype"]
+
+    applied = []
+    for shot_index, shot in enumerate(storyboard.get("shots", []), 1):
+        shot_info = next(
+            (item for item in timeline.get("shots", [])
+             if item["shot_index"] == shot_index),
+            None,
+        )
+        if not shot_info:
+            continue
+        start, end = int(shot_info["start_frame"]), int(shot_info["end_frame"])
+        frames = _shot_key_frames(start, end)
+        for action_spec in shot.get("actions", []):
+            asset_id = str(action_spec.get("character_id", ""))
+            prototype = prototype_by_id.get(asset_id)
+            if not prototype:
+                continue
+            clip = str(action_spec.get("animation_clip", "")).strip()
+            if not clip:
+                raise RuntimeError(
+                    f"Shot {shot_index}: prototype action for {asset_id!r} "
+                    "requires animation_clip."
+                )
+
+            if prototype == "hero":
+                body = bpy.data.objects.get("Unified sculpted hoodie body")
+                head = bpy.data.objects.get("Single tapered sculpted face")
+                if clip == "idle_breathe" and body:
+                    _key_object_axis(body, "location", 2, frames, [0, .012, .020, .012, 0])
+                elif clip == "look_to_cat" and head:
+                    _key_object_axis(head, "rotation_euler", 2, frames, [0, .035, .075, .075, .075])
+                elif clip == "head_nod" and head:
+                    _key_object_axis(head, "rotation_euler", 0, frames, [0, .055, -.020, .025, 0])
+                else:
+                    raise RuntimeError(
+                        f"Unsupported hero animation {clip!r} in shot {shot_index}."
+                    )
+            elif prototype == "orange_tabby":
+                tagged = [
+                    obj for obj in bpy.context.scene.objects
+                    if obj.get("studio_prototype") == "orange_tabby"
+                ]
+                if clip == "cat_tail_sway":
+                    tail = bpy.data.objects.get("Curled tabby tail")
+                    if tail:
+                        _key_object_axis(tail, "location", 0, frames, [0, .055, -.045, .045, 0])
+                elif clip == "cat_blink":
+                    eyes = [obj for obj in tagged if obj.name.startswith("Cat eye")]
+                    for eye in eyes:
+                        _key_object_axis(eye, "scale", 2, frames, [1, 1, .10, 1, 1], multiply=True)
+                elif clip == "cat_bounce":
+                    for obj in tagged:
+                        _key_object_axis(obj, "location", 2, frames, [0, .018, .050, .018, 0])
+                elif clip == "cat_idle":
+                    tail = bpy.data.objects.get("Curled tabby tail")
+                    if tail:
+                        _key_object_axis(tail, "location", 0, frames, [0, .025, -.020, .025, 0])
+                else:
+                    raise RuntimeError(
+                        f"Unsupported orange_tabby animation {clip!r} in shot {shot_index}."
+                    )
+            else:
+                raise RuntimeError(f"Unknown built-in prototype {prototype!r}.")
+
+            applied.append({
+                "shot_index": shot_index,
+                "character_id": asset_id,
+                "prototype": prototype,
+                "clip": clip,
+                "start_frame": start,
+                "end_frame": end,
+                "source": "procedural_prototype",
+            })
+    return applied
+
+
 def apply_storyboard_timeline(scene, camera):
     """Apply storyboard shot timing and camera blocking to the current prototype set.
 
@@ -579,9 +736,12 @@ def apply_storyboard_timeline(scene, camera):
     with open("output/asset_manifest.json", "w", encoding="utf-8") as manifest_file:
         json.dump(manifest, manifest_file, ensure_ascii=False, indent=2)
     imported_models = import_storyboard_models(data, Path(__file__).resolve().parents[1], timeline)
+    prototype_models = apply_storyboard_prototype_assets(data, timeline)
+    model_report = imported_models + prototype_models
     with open("output/model_import_report.json", "w", encoding="utf-8") as report_file:
-        json.dump(imported_models, report_file, ensure_ascii=False, indent=2)
+        json.dump(model_report, report_file, ensure_ascii=False, indent=2)
     animation_report = apply_storyboard_animation_clips(data, timeline, imported_models)
+    animation_report.extend(apply_storyboard_prototype_clips(data, timeline))
     with open("output/animation_clip_report.json", "w", encoding="utf-8") as report_file:
         json.dump(animation_report, report_file, ensure_ascii=False, indent=2)
     print(f"Imported {len(imported_models)} storyboard model asset(s); "
