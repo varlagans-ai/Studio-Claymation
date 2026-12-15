@@ -332,6 +332,8 @@ def auto_rig_imported_character(imported, asset_id):
         rig = armatures[0]
         bone_names = {bone.name for bone in rig.data.bones}
         skinned_meshes = []
+        rigid_bone_meshes = []
+        invalid_meshes = []
         for mesh in meshes:
             groups = {group.name: group.index for group in mesh.vertex_groups}
             matching_groups = set(groups) & bone_names
@@ -346,29 +348,52 @@ def auto_rig_imported_character(imported, asset_id):
                 modifier.object = rig
                 modifiers = [modifier]
 
-            if not modifiers or not matching_groups:
+            if modifiers and matching_groups and len(mesh.data.vertices) > 0:
+                weighted_group_indices = {groups[name] for name in matching_groups}
+                weighted_vertices = sum(
+                    1 for vertex in mesh.data.vertices
+                    if any(
+                        assignment.group in weighted_group_indices and assignment.weight > 0
+                        for assignment in vertex.groups
+                    )
+                )
+                if weighted_vertices == len(mesh.data.vertices):
+                    skinned_meshes.append(mesh)
+                else:
+                    invalid_meshes.append(
+                        f"{mesh.name} ({weighted_vertices}/{len(mesh.data.vertices)} vertices weighted)"
+                    )
                 continue
-            weighted_group_indices = {groups[name] for name in matching_groups}
-            has_weights = any(
-                assignment.group in weighted_group_indices and assignment.weight > 0
-                for vertex in mesh.data.vertices
-                for assignment in vertex.groups
-            )
-            if has_weights:
-                skinned_meshes.append(mesh)
 
+            # Explicit bone-parenting is a valid way to attach rigid details
+            # (eyes, buttons, accessories) without deforming their vertices.
+            if (
+                mesh.parent == rig
+                and mesh.parent_type == "BONE"
+                and mesh.parent_bone in bone_names
+            ):
+                rigid_bone_meshes.append(mesh)
+            else:
+                invalid_meshes.append(mesh.name)
+
+        if invalid_meshes:
+            raise RuntimeError(
+                f"Character {asset_id!r} has mesh parts that are not fully skinned "
+                "or attached to a named deform bone: " + ", ".join(invalid_meshes)
+            )
         if not skinned_meshes:
             raise RuntimeError(
-                f"Character {asset_id!r} contains an armature, but no mesh has both "
-                "a matching Armature modifier and non-zero vertex weights. "
-                "The model is not actually skinned."
+                f"Character {asset_id!r} contains an armature, but no mesh has a "
+                "complete set of non-zero vertex weights. The model is not actually skinned."
             )
         result = {
             "method": "existing_armature_validated",
             "rigged": True,
             "armature_count": 1,
             "skinned_mesh_count": len(skinned_meshes),
+            "rigid_bone_mesh_count": len(rigid_bone_meshes),
             "bone_count": len(bone_names),
+            "unweighted_vertices": 0,
         }
         print("EXISTING_ARMATURE_VALIDATED", asset_id, result)
         return imported, result
