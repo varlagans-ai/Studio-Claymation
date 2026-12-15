@@ -31,11 +31,22 @@ def extract_actor_action(action: str, actor_name: str, character_names: list[str
     if not text or not target:
         return ""
 
-    target_match = re.search(r"(?<!\w)" + re.escape(target) + r"(?!\w)", text, flags=re.IGNORECASE)
-    if target_match is None:
+    target_matches = list(re.finditer(
+        r"(?<!\w)" + re.escape(target) + r"(?!\w)",
+        text,
+        flags=re.IGNORECASE,
+    ))
+    if not target_matches:
         lowered = text.casefold()
         return text if any(cue in lowered for cue in GROUP_CUES) else ""
 
+    # Start at the first clause where this character is the subject. A prior
+    # object mention (e.g. "Kiko approaches Induk") must not steal Kiko's/Mother's
+    # later action and accidentally give the object the verb from the earlier clause.
+    target_match = next(
+        (match for match in target_matches if _is_subject_reference(text, match.start())),
+        target_matches[0],
+    )
     start = target_match.start()
     stop = len(text)
     for other in character_names:
