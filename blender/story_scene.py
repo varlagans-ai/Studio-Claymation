@@ -884,6 +884,17 @@ def render_previews(scene, timeline):
     bpy.ops.render.render(write_still=True)
 
 
+def render_full_animation(scene, timeline):
+    """Render numbered PNG frames one by one and log durable progress to CI."""
+    total = int(timeline["total_frames"])
+    for frame in range(1, total + 1):
+        scene.frame_set(frame)
+        scene.render.filepath = os.path.abspath(os.path.join(OUT, "frame_%04d.png" % frame))
+        bpy.ops.render.render(write_still=True)
+        if frame == 1 or frame % 12 == 0 or frame == total:
+            print("RENDER_PROGRESS: frame %s/%s" % (frame, total), flush=True)
+
+
 def main():
     with open(TIMELINE, encoding="utf-8") as handle:
         timeline = json.load(handle)
@@ -895,7 +906,7 @@ def main():
     if os.environ.get("STUDIO_PREVIEW", "0") == "1":
         render_previews(scene, timeline)
     else:
-        bpy.ops.render.render(animation=True)
+        render_full_animation(scene, timeline)
 
 
 if __name__ == "__main__":
