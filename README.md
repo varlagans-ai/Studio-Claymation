@@ -37,6 +37,21 @@ The sample `stories/episode_001.json` is a structural example with three charact
 
 ## Rendering
 
-The current Blender scene scripts are visual prototypes. GitHub Actions runs Blender headlessly and packages preview or full-render output. The story manifest validator and unit tests run before rendering so invalid character references or dialogue fail early.
+The story timeline is now consumed by `blender/story_scene.py`. The first story-driven renderer:
+- Instantiates every character in the episode registry (not a fixed pair).
+- Shows only the characters assigned to each shot.
+- Uses shot duration and scene order to set the actual frame ranges.
+- Uses scene location text, camera framing notes, and dialogue to build timed visual elements.
+- Adds basic movement cues from action descriptions (walking/approaching and looking/turning).
 
-**Current limitation:** the manifest is not yet connected to Blender scene generation. The existing Blender scripts still build their own hard-coded demo scene. The next integration step is to make scene, character, shot, and dialogue data drive actual asset instantiation, animation, audio, and final rendering.
+Run the full pipeline locally (with Blender installed):
+
+```bash
+python3 -m studio.timeline stories/episode_001.json --output output/story_timeline.json
+STUDIO_PREVIEW=0 blender --background --factory-startup --python blender/story_scene.py
+ffmpeg -y -framerate 24 -i output/frame_%04d.png -c:v libx264 -pix_fmt yuv420p output/studio_claymation.mp4
+```
+
+GitHub Actions now uses this story renderer for both preview and manually requested full renders. Dispatch the workflow with `mode=full` to render the episode MP4.
+
+**Current limitations:** this is the first connected story-rendering pass, not a finished film studio yet. Character models are generated from reusable procedural clay primitives; only Raka gets the recognizable dark curly-hair/black-hoodie treatment and cats get a cat-shaped model. Dialogue is currently shown as subtitles, not spoken audio. Action text drives a small set of basic movement cues; complex acting, facial expressions, lip sync, voice generation, detailed location-specific sets, and polished per-character asset rigs remain future work. The older `scene.py` and `scene_v3.py` remain visual prototypes.
