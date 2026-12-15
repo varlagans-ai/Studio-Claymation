@@ -69,7 +69,7 @@ def actor(character, index, materials):
     root = bpy.data.objects.new("ACTOR_" + cid, None)
     bpy.context.collection.objects.link(root)
     root.empty_display_type = "PLAIN_AXES"
-    root.location = ((index - 1) * 1.35, 0, 0)
+    root.location = (0, 0, 0)
     parts = []
     def add(obj):
         obj.parent = root
@@ -148,12 +148,13 @@ def main():
     bpy.context.object.name = "Story backdrop"
     bpy.context.object.data.materials.append(wall_mat)
     # Miniature props provide a tangible story setting rather than the old studio demo.
+    leaf_mat = clay("Leaf green", (.13,.29,.12))
     for x in (-2.5, 2.5):
         bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=.32, radius2=.22, depth=.42, location=(x, .25, .21))
         bpy.context.object.data.materials.append(cream)
         for i in range(5):
             a = i*math.tau/5
-            leaf = ball("Garden leaf", (x+math.cos(a)*.27, .25, .66+random.random()*.25), (.12,.07,.22), clay("Leaf green", (.13,.29,.12)))
+            ball("Garden leaf", (x+math.cos(a)*.27, .25, .66+random.random()*.25), (.12,.07,.22), leaf_mat)
     world = bpy.data.worlds.new("Story warm ambience")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (.22,.17,.12,1)
