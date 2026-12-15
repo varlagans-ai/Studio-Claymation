@@ -66,8 +66,11 @@ jobs:
           mkdir -p output
           blender --background --factory-startup --python blender/scene.py
           test -s output/preview.png
-          test -s output/shot_preview_02.png
-          test -s output/shot_preview_03.png
+          SHOT_COUNT=$(python3 -c "import json; print(len(json.load(open('${STUDIO_STORYBOARD:-storyboard/example.json}'))['shots']))")
+          for ((index=2; index<=SHOT_COUNT; index++)); do
+            printf -v shot_file "output/shot_preview_%02d.png" "$index"
+            test -s "$shot_file"
+          done
           cp output/preview.png output/integrated-scene-preview.png
       - name: Render full integrated animation
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
