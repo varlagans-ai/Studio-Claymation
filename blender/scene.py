@@ -1108,10 +1108,22 @@ if __name__=="__main__":
         from storyboard_engine import load_storyboard, compile_timeline
         storyboard_path = os.environ.get("STUDIO_STORYBOARD", "storyboard/example.json")
         timeline = compile_timeline(load_storyboard(storyboard_path))
+        preview_frames = [
+            (int(shot["start_frame"]) + int(shot["end_frame"]) + 1) // 2
+            for shot in timeline["shots"]
+        ]
+        if os.path.isfile(profile_path):
+            with open(profile_path, "r", encoding="utf-8") as profile_file:
+                profile = json.load(profile_file)
+            profile["storyboard_frame_count"] = profile.get("frame_count")
+            profile["frame_count"] = len(preview_frames)
+            profile["rendered_frame_numbers"] = preview_frames
+            with open(profile_path, "w", encoding="utf-8") as profile_file:
+                json.dump(profile, profile_file, ensure_ascii=False, indent=2)
         # Render one center frame from each shot so CI checks the entire edit,
         # not only the first shot's idle pose.
         for index, shot in enumerate(timeline["shots"], 1):
-            frame = (int(shot["start_frame"]) + int(shot["end_frame"])) // 2
+            frame = preview_frames[index - 1]
             filename = "preview.png" if index == 1 else f"shot_preview_{index:02d}.png"
             scene.render.filepath = os.path.abspath(os.path.join("output", filename))
             scene.frame_set(frame)
