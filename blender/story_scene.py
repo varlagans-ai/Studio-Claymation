@@ -966,7 +966,7 @@ def build_scene(timeline):
         scene.view_settings.look = "Medium High Contrast"
     os.makedirs(OUT, exist_ok=True)
 
-    floor_mat = clay("Warm handmade ground", (.38, .29, .22))
+    floor_mat = clay("Warm handmade ground", (.48, .38, .29))
     wall_mat = clay("Warm muted garden backdrop", (.27, .32, .25))
     skin = clay("Warm peach skin", (.62, .34, .25), .94, .08)
     hair = clay("Dark sculpted hair", (.035, .022, .018), .97, .10)
@@ -992,13 +992,14 @@ def build_scene(timeline):
 
     world = bpy.data.worlds.new("Story warm ambience")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (.20, .17, .13, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = .36
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (.36, .29, .22, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = .56
     scene.world = world
     for name, location, energy, size, color, target in [
-        ("Soft golden key", (-3, -4, 6), 760, 4.5, (1, .84, .70), (0, 0, 1.4)),
-        ("Warm rim", (3, 1, 4), 560, 3.2, (1, .68, .46), (0, 0, 1.5)),
-        ("Face fill", (0, -4, 2.5), 235, 3.5, (1, .94, .86), (0, 0, 1.7)),
+        ("Soft golden key", (-3, -4, 6), 620, 4.8, (1, .84, .70), (0, 0, 1.4)),
+        ("Warm rim", (3, 1, 4), 440, 3.5, (1, .68, .46), (0, 0, 1.5)),
+        ("Face fill", (0, -4, 2.5), 285, 4.0, (1, .94, .86), (0, 0, 1.7)),
+        ("Foreground bounce", (0, -5.5, 1.8), 240, 6.0, (1, .84, .70), (0, -1.2, -.02)),
     ]:
         bpy.ops.object.light_add(type="AREA", location=location)
         light = bpy.context.object
@@ -1012,8 +1013,11 @@ def build_scene(timeline):
     bpy.ops.object.camera_add(location=(0, -10, 3.1))
     camera = bpy.context.object
     camera.name = "Story camera"
-    camera.data.type = "ORTHO"
-    camera.data.ortho_scale = 5.3
+    camera.data.type = "PERSP"
+    camera.data.sensor_fit = "VERTICAL"
+    camera.data.lens = 50
+    camera.data.clip_start = 0.1
+    camera.data.clip_end = 250
     aim(camera, (0, 0, 1.4))
     scene.camera = camera
 
@@ -1095,17 +1099,24 @@ def build_scene(timeline):
             if close_up and ("over-the-shoulder" in camera_note or "over the shoulder" in camera_note):
                 focus_x += -.25
             camera.location = (focus_x, -10, target_z + 1.55)
-            aim(camera, (focus_x, 0, target_z))
+            camera_target = Vector((focus_x, 0, target_z))
+            aim(camera, camera_target)
+            camera_distance = (camera.location - camera_target).length
+            # A vertical sensor keeps the portrait shot scale predictable: the
+            # story timeline controls vertical framing while perspective adds depth.
+            def lens_for_vertical_scale(vertical_scale):
+                return camera_distance * camera.data.sensor_height / max(0.1, vertical_scale)
             camera.keyframe_insert(data_path="location", frame=start)
             camera.keyframe_insert(data_path="rotation_euler", frame=start)
-            camera.data.ortho_scale = shot_scale + (.25 if "push-in" in camera_note else 0)
-            camera.data.keyframe_insert(data_path="ortho_scale", frame=start)
+            start_scale = shot_scale + (.25 if "push-in" in camera_note else 0)
+            camera.data.lens = lens_for_vertical_scale(start_scale)
+            camera.data.keyframe_insert(data_path="lens", frame=start)
             camera.location = (focus_x, -10, target_z + 1.55)
-            aim(camera, (focus_x, 0, target_z))
+            aim(camera, camera_target)
             camera.keyframe_insert(data_path="location", frame=end)
             camera.keyframe_insert(data_path="rotation_euler", frame=end)
-            camera.data.ortho_scale = shot_scale
-            camera.data.keyframe_insert(data_path="ortho_scale", frame=end)
+            camera.data.lens = lens_for_vertical_scale(shot_scale)
+            camera.data.keyframe_insert(data_path="lens", frame=end)
 
             scene_label = timed_overlay(
                 "Location_" + shot["id"],
