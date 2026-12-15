@@ -37,4 +37,6 @@ GitHub Actions validates the storyboard engine and production gate, imports a te
 
 This is not yet an arbitrary natural-language text-to-video system. The built-in motion library is intentionally small. External models require actual model files and compatible animation actions; props still require explicit model files. Automatic story interpretation, advanced acting, full-body retargeting, lip sync, dialogue/audio generation, and artistic review remain separate stages.
 
+The current renderer builds only one environment: the warm miniature studio used by the default sample. A shot's `location` string is indexed as metadata but does not create a new room, landscape, or set. The production gate rejects any other location until a real environment asset or builder is added. Props also require actual model files with renderable geometry; empty objects are not accepted.
+
 The default prototype is intended for workflow validation and short demonstrations, not as a final replacement for a fully sculpted and rig-tested hero and quadruped cat asset.
