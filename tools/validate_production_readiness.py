@@ -21,6 +21,9 @@ SUPPORTED_PROTOTYPES = {
     "orange_tabby": {"cat_idle", "cat_tail_sway", "cat_blink", "cat_bounce"},
 }
 SUPPORTED_MODEL_EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".blend"}
+BUILTIN_LOCATION = (
+    "Sudut studio miniatur yang hangat dengan dinding plester dan lantai kayu"
+)
 
 
 def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
@@ -40,6 +43,14 @@ def validate(storyboard_path: str, project_root: str | Path = ".") -> list[str]:
         if not isinstance(shot, dict):
             errors.append(f"Shot {shot_index}: entry must be an object.")
             continue
+        location = shot.get("location")
+        if location != BUILTIN_LOCATION:
+            errors.append(
+                f"Shot {shot_index}: location {location!r} is not built by the current scene. "
+                f"The only bundled environment is {BUILTIN_LOCATION!r}; "
+                "custom locations need an explicit environment asset/builder before rendering."
+            )
+
         shot_characters: dict[str, dict] = {}
         for kind in ("characters", "props"):
             items = shot.get(kind, [])
