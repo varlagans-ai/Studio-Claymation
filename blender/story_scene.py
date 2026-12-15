@@ -231,9 +231,19 @@ def human_actor(character, index, root, materials):
 
 def cat_actor(character, root, materials):
     cid = character["id"]
+    profile = (character.get("visual_profile") or "").lower()
     _, hair, dark, cream, blue, accent, eye_white = materials
-    orange = clay(cid + "_orange_fur", (.78, .25, .035), .97, .16)
-    stripe = clay(cid + "_tabby_stripe", (.30, .075, .018), .97, .08)
+    if "abu-abu" in profile or "gray" in profile or "grey" in profile:
+        fur_color = (.42, .44, .47)
+        stripe_color = (.16, .18, .21)
+    elif "putih" in profile:
+        fur_color = (.82, .80, .75)
+        stripe_color = (.38, .36, .33)
+    else:
+        fur_color = (.78, .25, .035)
+        stripe_color = (.30, .075, .018)
+    orange = clay(cid + "_fur", fur_color, .97, .16)
+    stripe = clay(cid + "_tabby_stripe", stripe_color, .97, .08)
     pink = clay(cid + "_ear_pink", (.70, .22, .23), .95, .08)
     parts = []
 
@@ -296,6 +306,8 @@ def make_actor(character, index, materials):
     cid = character["id"]
     if any(word in profile for word in ("kucing", "cat", "tabby")) or "mimi" in cid.lower():
         parts = cat_actor(character, root, materials)
+        if "anak kucing" in profile or "kitten" in profile:
+            root.scale = (.72, .72, .72)
         kind = "cat"
     else:
         parts = human_actor(character, index, root, materials)
