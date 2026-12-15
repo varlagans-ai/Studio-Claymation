@@ -56,7 +56,7 @@ def validate_storyboard(data):
         raise StoryboardError("fps must be an integer between 1 and 120")
 
     aspect = data.get("aspect_ratio", "9:16")
-    if aspect not in SUPPORTED_ASPECT_RATIOS:
+    if not isinstance(aspect, str) or aspect not in SUPPORTED_ASPECT_RATIOS:
         raise StoryboardError(
             "aspect_ratio must be one of " + ", ".join(sorted(SUPPORTED_ASPECT_RATIOS))
         )
@@ -97,13 +97,13 @@ def validate_storyboard(data):
         if not isinstance(camera, dict):
             raise StoryboardError(f"{prefix}.camera must be an object")
         camera_shot = camera.get("shot", "wide")
-        if camera_shot not in SUPPORTED_CAMERA_SHOTS:
+        if not isinstance(camera_shot, str) or camera_shot not in SUPPORTED_CAMERA_SHOTS:
             raise StoryboardError(
                 f"{prefix}.camera.shot {camera_shot!r} is unsupported; "
                 f"available={sorted(SUPPORTED_CAMERA_SHOTS)}"
             )
         movement = camera.get("movement", "static")
-        if movement not in SUPPORTED_CAMERA_MOVEMENTS:
+        if not isinstance(movement, str) or movement not in SUPPORTED_CAMERA_MOVEMENTS:
             raise StoryboardError(
                 f"{prefix}.camera.movement {movement!r} is unsupported; "
                 f"available={sorted(SUPPORTED_CAMERA_MOVEMENTS)}"
@@ -154,7 +154,7 @@ def compile_timeline(data):
 
 def blender_resolution(aspect_ratio, long_edge=960):
     ratios = {"9:16": (9, 16), "16:9": (16, 9), "1:1": (1, 1), "4:5": (4, 5)}
-    if aspect_ratio not in ratios:
+    if not isinstance(aspect_ratio, str) or aspect_ratio not in ratios:
         raise StoryboardError(f"Unsupported aspect ratio: {aspect_ratio!r}")
     if isinstance(long_edge, bool) or not isinstance(long_edge, int) or long_edge < 64:
         raise StoryboardError("long_edge must be an integer of at least 64")
