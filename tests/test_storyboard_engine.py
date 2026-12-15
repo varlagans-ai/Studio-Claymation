@@ -30,6 +30,31 @@ class StoryboardEngineTests(unittest.TestCase):
         with self.assertRaises(StoryboardError):
             validate_storyboard(self.story)
 
+    def test_rejects_unknown_camera_movement(self):
+        self.story["shots"][0]["camera"] = {"movement": "orbit"}
+        with self.assertRaisesRegex(StoryboardError, "camera.movement"):
+            validate_storyboard(self.story)
+
+    def test_rejects_unknown_camera_shot(self):
+        self.story["shots"][0]["camera"] = {"shot": "drone_flythrough"}
+        with self.assertRaisesRegex(StoryboardError, "camera.shot"):
+            validate_storyboard(self.story)
+
+    def test_rejects_invalid_camera_target(self):
+        self.story["shots"][0]["camera"] = {"target": [0, 1]}
+        with self.assertRaisesRegex(StoryboardError, "camera.target"):
+            validate_storyboard(self.story)
+
+    def test_rejects_non_finite_duration(self):
+        self.story["shots"][0]["duration_seconds"] = float("nan")
+        with self.assertRaisesRegex(StoryboardError, "finite"):
+            validate_storyboard(self.story)
+
+    def test_rejects_boolean_duration(self):
+        self.story["shots"][0]["duration_seconds"] = True
+        with self.assertRaisesRegex(StoryboardError, "must be a number"):
+            validate_storyboard(self.story)
+
 from tools.asset_manifest import AssetManifestError, build_asset_manifest
 
 
