@@ -34,6 +34,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate storyboard engine
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Validate production assets and action bindings
+        run: python3 tools/validate_production_readiness.py "${STUDIO_STORYBOARD:-storyboard/example.json}"
       - name: Install Blender and FFmpeg
         run: |
           sudo apt-get update
@@ -56,9 +58,6 @@ jobs:
           else
             echo "THREE_WS_API_KEY not configured; using existing model references."
           fi
-      - name: Block incomplete full-production renders
-        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
-        run: python3 tools/validate_production_readiness.py storyboard/example.json
       - name: Render integrated scene preview
         if: github.event_name == 'push' || inputs.mode == 'preview'
         env:
@@ -73,11 +72,17 @@ jobs:
         env:
           STUDIO_PREVIEW: "0"
         run: |
+          set -euo pipefail
           mkdir -p output
+          rm -f output/frame_*.png output/studio_claymation.mp4
           blender --background --factory-startup --python blender/scene.py
-          FPS=$(python3 -c "import json; print(json.load(open('storyboard/example.json')).get('fps', 24))")
-          ffmpeg -y -framerate "$FPS" -i output/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart output/studio_claymation.mp4
+          read FPS EXPECTED_FRAMES <<< "$(python3 -c "import json; from tools.storyboard_engine import load_storyboard, compile_timeline; d=load_storyboard('storyboard/example.json'); t=compile_timeline(d); print(t['fps'], t['frame_end'])")"
+          ACTUAL_FRAMES=$(find output -maxdepth 1 -type f -name 'frame_*.png' | wc -l)
+          test "$ACTUAL_FRAMES" -eq "$EXPECTED_FRAMES"
+          ffmpeg -y -framerate "$FPS" -i output/frame_%04d.png -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -movflags +faststart output/studio_claymation.mp4
           test -s output/studio_claymation.mp4
+          ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=codec_name,width,height,avg_frame_rate,nb_read_frames -of json output/studio_claymation.mp4 > output/video_probe.json
+          python3 -c "import json,sys; d=json.load(open('output/video_probe.json'))['streams'][0]; expected=int('$EXPECTED_FRAMES'); actual=int(d['nb_read_frames']); assert actual==expected, f'Expected {expected} frames, got {actual}'; assert d['codec_name']=='h264', d; print('VIDEO_VALIDATED', d)"
       - name: Upload preview
         if: github.event_name == 'push' || inputs.mode == 'preview'
         uses: actions/upload-artifact@v4
