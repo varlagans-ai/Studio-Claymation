@@ -1,31 +1,47 @@
-# Studio Claymation — Blender AI Character Pipeline
+# Studio Claymation — Blender character and animation pipeline
 
-This repository vendors **blender-ai-character-skill** by [donk569](https://github.com/donk569/blender-ai-character-skill) under its MIT license. The upstream source is preserved under `vendor/blender-ai-character-skill/`; do not edit upstream files in place without documenting the local patch.
+This repository vendors **blender-ai-character-skill** by [donk569](https://github.com/donk569/blender-ai-character-skill) under its MIT license. The upstream source is preserved under `vendor/blender-ai-character-skill/`; document local changes rather than silently editing upstream files.
 
-## Why this is being added
+## Current rendering paths
 
-The previous procedural scene built the human and cat from primitive shapes. That approach is not suitable for the requested organic, detailed 3D claymation look. This pipeline provides reusable Blender tools for importing real meshes, measuring body proportions, fitting skeletons, skinning, and validating animation.
+The integrated `blender/scene.py` workflow now supports:
 
-## Important: what is and is not ready
+- A built-in offline prototype hero matching the approved visual direction: young man, thick dark curls, expressive face, black hoodie.
+- A built-in plump orange tabby companion.
+- A small local action set for those prototypes, keyed over storyboard shot frame ranges.
+- Explicit project-local GLB, glTF, FBX, OBJ, and BLEND model imports.
+- Local generic auto-rigging for imported unrigged characters, with a fail-fast weight/rig validation report.
+- Shot timing, per-shot camera framing, camera push-in/pull-out, and prototype visibility.
 
-- The rigging, skinning, gait, grounding, and animation-validation scripts are included.
-- Stage 1 supports an existing GLB/FBX model or a pluggable image-to-3D backend.
-- **No image-to-3D provider, API key, or finished character model is configured in this repository yet.** The upstream WorkBuddy token route is specific to that host and is not available automatically in GitHub Actions.
-- Therefore this integration does not claim to generate a finished character by itself, and it does not replace the current render workflow yet.
+The default example uses only the built-in prototypes, so it does not require a third-party API key or a locally installed Blender application. GitHub Actions installs Blender and renders the preview.
 
-## Character-specific plan
+## Built-in clip support
 
-1. **Human hero:** use a three-view reference sheet matching the approved design (young man, thick dark curly hair, expressive face, black hoodie). Generate/import a proper 3D mesh, then inspect front/side/back/three-quarter renders.
-2. **Orange tabby cat:** use a separate quadruped mesh. The upstream notes explicitly warn that its generic quadruped skeleton can be misplaced on long-bodied animals; create and validate cat-specific bone coordinates rather than trusting the default template.
-3. **Rigging:** validate bone placement and deformation poses before animation. Hoodie layers may stretch with envelope weights and may need heat/manual weight cleanup.
-4. **Animation:** only after both models pass visual and deformation checks, create motion and run the included frame-by-frame checks.
+The hero accepts `idle_breathe`, `look_to_cat`, and `head_nod`.
 
-## CI / GitHub Actions
+The orange tabby accepts `cat_idle`, `cat_tail_sway`, `cat_blink`, and `cat_bounce`.
 
-The existing `.github/workflows/render.yml` and `blender/scene_v3.py` are intentionally left unchanged. This branch is an isolated integration so the previous working render path is preserved. Do not run a full animation render until the actual model assets and backend are configured and a still-frame preview is approved.
+These are explicit blocking clips, not natural-language motion synthesis. The production-readiness gate rejects unknown prototype names and unsupported clip names. Missing prototype objects/animation targets fail the Blender run instead of being reported as successful.
 
-## Upstream
+## External model and rig path
 
-- Repository: https://github.com/donk569/blender-ai-character-skill
-- License: MIT (see `LICENSE`)
-- Vendored source: `vendor/blender-ai-character-skill/`
+The optional three.ws draft generator can create a GLB when a user supplies their own free-account API key. No provider key or external model is configured by default. Models can also be supplied manually using a repository-relative `model_path`.
+
+On import:
+1. Existing armatures and their hierarchy are preserved.
+2. Unrigged character meshes are measured and assigned a generic body archetype.
+3. The vendored pipeline fits a local FK skeleton and computes envelope weights.
+4. A failed or incomplete rig-weight check stops the import.
+5. Imported actions can be bound by exact action name using storyboard `animation_clip` values.
+
+Generic auto-rigging does not guarantee production-quality deformation for every generated mesh. Inspect front, side, back, and three-quarter poses before using a new character in a finished video. The bundled tabby is a compact stylized scene prototype, not yet a final articulated quadruped rig.
+
+## CI and validation
+
+The `Render Claymation` workflow runs the Python test suite, Blender model-import smoke test, local auto-rig smoke test, built-in prototype-animation smoke test, and a storyboard-driven preview. A full MP4 can be requested through `workflow_dispatch` only after the production-readiness gate passes.
+
+The separate `Storyboard Asset Smoke Test` workflow remains an asset-source/import regression test. It does not replace visual review of the default clay prototype.
+
+## Remaining work
+
+This is not arbitrary natural-language text-to-video. Natural-language storyboard understanding, automatic environment/prop generation, advanced acting, full-body motion retargeting, facial performance/lip sync, dialogue/audio generation, and final artistic inspection remain future stages.
