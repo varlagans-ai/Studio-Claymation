@@ -31,6 +31,8 @@ Their visual assets are constructed locally in `blender/scene.py`. The supported
 
 The built-in action clips are deliberately bounded blocking performances. Arbitrary natural-language action descriptions are **not** automatically converted into arbitrary acting; use one of the supported `animation_clip` names, or supply a model with a matching animation action. The cat prototype is a compact stylized scene model, not yet a production quadruped mesh with a fully articulated rig.
 
+**Environment limitation:** the current scene generator only builds the bundled warm miniature studio. Location text is storyboard metadata, not an automatic environment generator. The production gate rejects other location descriptions until matching environment assets/builders are added. Props likewise need real model files; an empty object is not accepted as a prop.
+
 Run the automated Python tests locally with:
 
 ```bash
