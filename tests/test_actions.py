@@ -14,7 +14,7 @@ class ActorActionTests(unittest.TestCase):
         self.assertEqual(extract_actor_action(action, "Mimi", self.names), "Mimi mendekati Kiko, anak kucing kecil yang mengintip dari balik pot, lalu")
         self.assertEqual(
             extract_actor_action(action, "Kiko", self.names),
-            "Kiko, anak kucing kecil yang mengintip dari balik pot, lalu Kiko keluar perlahan.",
+            "Kiko keluar perlahan.",
         )
 
     def test_actor_object_mention_does_not_hide_later_subject_action(self):
