@@ -45,6 +45,7 @@ jobs:
           set -euo pipefail
           rm -f output/frame_*.png output/studio_claymation.mp4
           blender --background --factory-startup --python blender/scene.py
+          python3 -c "import json; p=json.load(open('output/render_profile.json')); assert p['purpose']=='full_frame_sequence', p; assert p['render_percentage']==50 and p['eevee_samples']==4, p; print('FULL_RENDER_PROFILE_VALIDATED', p)"
           read FPS EXPECTED_FRAMES WIDTH HEIGHT <<< "$(python3 -c "import json; from tools.storyboard_engine import load_storyboard, compile_timeline, blender_resolution; d=load_storyboard('storyboard/example.json'); t=compile_timeline(d); w,h=blender_resolution(t['aspect_ratio'], long_edge=960); print(t['fps'], t['frame_end'], w, h)")"
           ACTUAL_FRAMES=$(find output -maxdepth 1 -type f -name 'frame_*.png' | wc -l)
           test "$ACTUAL_FRAMES" -eq "$EXPECTED_FRAMES"
