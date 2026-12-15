@@ -70,6 +70,7 @@ class ProductionReadinessTests(unittest.TestCase):
             model.write_bytes(valid_glb_bytes())
             storyboard = {
                 "shots": [{
+                    "location": "Sudut studio miniatur yang hangat dengan dinding plester dan lantai kayu",
                     "characters": [{"id": "hero", "model_path": "assets/hero.glb"}],
                     "props": [],
                     "actions": [{
@@ -88,6 +89,7 @@ class ProductionReadinessTests(unittest.TestCase):
             root = Path(temp)
             storyboard = {
                 "shots": [{
+                    "location": "Sudut studio miniatur yang hangat dengan dinding plester dan lantai kayu",
                     "characters": [
                         {"id": "hero", "description": "Young man in black hoodie", "prototype": "hero"},
                         {"id": "cat", "description": "Chubby orange tabby", "prototype": "orange_tabby"},
