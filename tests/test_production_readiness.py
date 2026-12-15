@@ -8,7 +8,8 @@ from tools.validate_production_readiness import validate
 
 
 def valid_glb_bytes():
-    payload = b"{}  "
+    payload = b'{"asset":{"version":"2.0"}}'
+    payload += b" " * ((-len(payload)) % 4)
     chunk = struct.pack("<I", len(payload)) + b"JSON" + payload
     total_length = 12 + len(chunk)
     return b"glTF" + struct.pack("<II", 2, total_length) + chunk
