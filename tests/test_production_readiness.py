@@ -72,6 +72,42 @@ class ProductionReadinessTests(unittest.TestCase):
             path.write_text(json.dumps(storyboard), encoding="utf-8")
             self.assertEqual(validate(str(path), root), [])
 
+    def test_one_builtin_prototype_cannot_represent_two_character_ids(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            storyboard = {
+                "shots": [{
+                    "characters": [
+                        {"id": "hero_a", "description": "Person A", "prototype": "hero"},
+                        {"id": "hero_b", "description": "Person B", "prototype": "hero"},
+                    ],
+                    "props": [],
+                    "actions": [
+                        {"character_id": "hero_a", "description": "Idle", "animation_clip": "idle_breathe"},
+                        {"character_id": "hero_b", "description": "Looks around", "animation_clip": "look_to_cat"},
+                    ],
+                }]
+            }
+            path = root / "storyboard.json"
+            path.write_text(json.dumps(storyboard), encoding="utf-8")
+            errors = validate(str(path), root)
+            self.assertTrue(any("multiple character IDs" in error for error in errors))
+
+    def test_empty_model_path_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            storyboard = {
+                "shots": [{
+                    "characters": [{"id": "hero", "description": "Person", "model_path": "  "}],
+                    "props": [],
+                    "actions": [],
+                }]
+            }
+            path = root / "storyboard.json"
+            path.write_text(json.dumps(storyboard), encoding="utf-8")
+            errors = validate(str(path), root)
+            self.assertTrue(any("model_path must be a non-empty string" in error for error in errors))
+
     def test_prototype_rejects_unknown_motion(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
