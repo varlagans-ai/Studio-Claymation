@@ -67,7 +67,10 @@ def extract_actor_action(action: str, actor_name: str, character_names: list[str
                 stop = min(stop, candidate)
                 break
             search_from = candidate + len(other)
-    return text[start:stop].strip(" \t\r\n,;:-")
+    result = text[start:stop].strip(" \t\r\n,;:-")
+    # Do not leave a dangling connector when the next actor starts a new clause.
+    result = re.sub(r"\b(?:lalu|kemudian|setelah itu|sementara itu|akhirnya)\s*$", "", result, flags=re.IGNORECASE)
+    return result.strip(" \t\r\n,;:-")
 
 
 def _has(text: str, *terms: str) -> bool:
