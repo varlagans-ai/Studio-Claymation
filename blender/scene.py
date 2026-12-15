@@ -708,6 +708,18 @@ def _key_object_axis(obj, data_path, axis, key_frames, values, multiply=False):
     setattr(obj, data_path, baseline)
 
 
+def _key_head_pose(head, key_frames, pitches, yaws):
+    """Key pitch and yaw together so one vector action cannot erase the other."""
+    baseline = head.rotation_euler.copy()
+    for frame, pitch, yaw in zip(key_frames, pitches, yaws):
+        pose = baseline.copy()
+        pose.x = float(pitch)
+        pose.z = float(yaw)
+        head.rotation_euler = pose
+        head.keyframe_insert(data_path="rotation_euler", frame=int(frame))
+    head.rotation_euler = baseline
+
+
 def apply_storyboard_prototype_assets(storyboard, timeline):
     """Show only built-in prototype characters referenced by each shot."""
     used_by_prototype = {"hero": set(), "orange_tabby": set()}
@@ -806,20 +818,21 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
                     _key_object_axis(body, "location", 2, frames, [0, .012, .020, .012, 0])
                 elif clip == "look_to_cat" and head:
                     target_yaw = .28
-                    _key_object_axis(
-                        head, "rotation_euler", 2, frames,
+                    _key_head_pose(
+                        head, frames,
+                        [0] * len(frames),
                         [current_yaw, current_yaw + (target_yaw-current_yaw)*.45,
                          target_yaw, target_yaw, target_yaw]
                     )
                     hero_yaw_by_id[asset_id] = target_yaw
                 elif clip == "head_nod" and head:
-                    # Preserve the direction established in the prior shot,
-                    # while pitching the shared head assembly up/down.
-                    _key_object_axis(
-                        head, "rotation_euler", 2, frames,
+                    # Pitch and yaw are keyed together so the nod cannot reset
+                    # the direction established by the previous look-to-cat shot.
+                    _key_head_pose(
+                        head, frames,
+                        [0, .12, -.10, .06, 0],
                         [current_yaw] * len(frames)
                     )
-                    _key_object_axis(head, "rotation_euler", 0, frames, [0, .12, -.10, .06, 0])
                 else:
                     raise RuntimeError(
                         f"Unsupported hero animation {clip!r} in shot {shot_index}."
