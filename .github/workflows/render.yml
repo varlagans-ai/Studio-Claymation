@@ -104,6 +104,7 @@ jobs:
             output/asset_manifest.json
             output/model_import_report.json
             output/animation_clip_report.json
+            output/render_profile.json
           if-no-files-found: error
           retention-days: 7
       - name: Upload MP4
