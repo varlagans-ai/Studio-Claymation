@@ -1053,6 +1053,20 @@ def main():
         f"RENDER_PROFILE resolution={scene.render.resolution_x}x{scene.render.resolution_y} "
         f"percentage={render_percentage} samples={render_samples}"
     )
+    with open("output/render_profile.json", "w", encoding="utf-8") as profile_file:
+        json.dump({
+            "render_engine": scene.render.engine,
+            "output_width": scene.render.resolution_x,
+            "output_height": scene.render.resolution_y,
+            "render_percentage": render_percentage,
+            "effective_width": round(scene.render.resolution_x * render_percentage / 100),
+            "effective_height": round(scene.render.resolution_y * render_percentage / 100),
+            "eevee_samples": render_samples,
+            "fps": scene.render.fps,
+            "frame_start": scene.frame_start,
+            "frame_end": scene.frame_end,
+            "frame_count": scene.frame_end - scene.frame_start + 1,
+        }, profile_file, ensure_ascii=False, indent=2)
     scene.render.image_settings.file_format="PNG"; scene.render.image_settings.color_mode="RGB"; scene.render.filepath=os.path.abspath("output/frame_")
     scene.render.film_transparent=False; scene.view_settings.view_transform="Standard"; scene.view_settings.look="Medium High Contrast"
     scene.camera.data.dof.use_dof=False
