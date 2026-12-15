@@ -43,8 +43,10 @@ The sample episode has a beginning (the friends hear a sound), a discovery (they
 - Creates human and cat clay models; Raka has a black hoodie and dark curly-hair silhouette, Sari has blue overalls, Mimi is an orange tabby, Kiko is a smaller grey kitten, and Induk is a larger grey adult cat.
 - Builds small sets based on location descriptions (garden, gate, fence, pots, plants, and basic indoor props).
 - Uses shot camera notes for wide and close-up framing, and push-in camera movement.
-- Adds basic movement cues from action text.
-- Displays location labels and timed dialogue subtitles.
+- Parses actor-specific action clauses instead of assigning one fixed text window to every character.
+- Animates human arm and leg pivots, cat paw gait, cat ears and tails, head turns, eyebrow lifts, eye blinks, and simple mouth opening during dialogue.
+- Maps basic Indonesian action cues for walking, retreating, reaching, pointing, waving, crouching, listening, curiosity, and simple emotions.
+- Displays location labels and timed dialogue subtitles; mouth movement is a timing cue, not spoken audio or phoneme-accurate lip sync.
 
 Run a preview locally (Blender required):
 
@@ -66,4 +68,4 @@ GitHub Actions validates the manifest and character registry, runs tests, valida
 
 ## Current boundaries
 
-This is a connected story-rendering foundation, not yet a finished character-animation studio. Character models are procedural Blender geometry rather than fully rigged reusable sculpt assets. Action text currently drives a limited set of body movement cues; detailed acting, facial-expression rigs, lip sync, spoken character voices, sound design, and fully bespoke sets for arbitrary locations still need development. Dialogue is currently shown as timed subtitles. The older `blender/scene.py` and `blender/scene_v3.py` remain visual prototypes.
+This is a connected story-rendering foundation, not yet a finished character-animation studio. Character models are procedural Blender geometry with lightweight pivot joints, not full skeletal rigs or reusable sculpt assets. Story cues now drive basic actor-specific movement and simple facial acting, but nuanced performance, hand/finger posing, phoneme-accurate lip sync, spoken character voices, sound design, and fully bespoke sets for arbitrary locations still need development. Dialogue is shown as timed subtitles; the current mouth movement does not generate audio. The older `blender/scene.py` and `blender/scene_v3.py` remain visual prototypes.
