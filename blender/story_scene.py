@@ -12,6 +12,7 @@ random.seed(29)
 TIMELINE = os.environ.get("STUDIO_TIMELINE", "output/story_timeline.json")
 OUT = "output"
 CAMERA_ASPECT = 9.0 / 16.0
+ANIMATION_RIGS = {}
 
 
 def clay(name, color, roughness=0.94, bump_strength=0.12):
@@ -131,6 +132,21 @@ def timed_overlay(name, body, start, end, z, size, text_material, panel_material
     return label
 
 
+def pivot_for_parts(name, root, location, objects):
+    """Create a lightweight joint pivot and preserve attached parts in world space."""
+    pivot = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(pivot)
+    pivot.empty_display_type = "SPHERE"
+    pivot.empty_display_size = 0.06
+    pivot.parent = root
+    pivot.location = location
+    for obj in objects:
+        world_matrix = obj.matrix_world.copy()
+        obj.parent = pivot
+        obj.matrix_world = world_matrix
+    return pivot
+
+
 def human_actor(character, index, root, materials):
     cid = character["id"]
     profile = (character.get("visual_profile") or "").lower()
@@ -156,6 +172,11 @@ def human_actor(character, index, root, materials):
         pants = dark
 
     parts = []
+    eye_objects = []
+    arm_pivots = []
+    arm_sides = []
+    leg_pivots = []
+    leg_sides = []
 
     def add(obj):
         obj.parent = root
@@ -168,16 +189,21 @@ def human_actor(character, index, root, materials):
     add(ball(cid + "_head", (0, -.045, 2.08), (.39, .34, .46), skin))
     for side in (-1, 1):
         add(ball(cid + "_ear", (side*.385, -.04, 2.09), (.095, .10, .14), skin))
-        add(ball(cid + "_eye_white", (side*.145, -.355, 2.13), (.075, .035, .095), eye_white))
-        add(ball(cid + "_pupil", (side*.145, -.386, 2.13), (.032, .018, .050), dark))
-        add(ball(cid + "_eye_glint", (side*.13, -.402, 2.16), (.014, .009, .018), eye_white))
+        eye_white_obj = add(ball(cid + "_eye_white", (side*.145, -.355, 2.13), (.075, .035, .095), eye_white))
+        pupil_obj = add(ball(cid + "_pupil", (side*.145, -.386, 2.13), (.032, .018, .050), dark))
+        glint_obj = add(ball(cid + "_eye_glint", (side*.13, -.402, 2.16), (.014, .009, .018), eye_white))
+        eye_objects.extend([eye_white_obj, pupil_obj, glint_obj])
         brow = ball(cid + "_eyebrow", (side*.145, -.36, 2.30), (.105, .035, .028), hair)
         brow.rotation_euler[1] = side * .08
         add(brow)
-        add(ball(cid + "_arm", (side*.49, -.015, 1.23), (.16, .19, .43), top))
-        add(ball(cid + "_hand", (side*.51, -.045, .82), (.12, .13, .13), skin))
-        add(ball(cid + "_leg", (side*.19, .02, .40), (.17, .20, .38), pants))
-        add(ball(cid + "_shoe", (side*.19, -.12, .14), (.20, .29, .12), dark))
+        arm_obj = add(ball(cid + "_arm", (side*.49, -.015, 1.23), (.16, .19, .43), top))
+        hand_obj = add(ball(cid + "_hand", (side*.51, -.045, .82), (.12, .13, .13), skin))
+        leg_obj = add(ball(cid + "_leg", (side*.19, .02, .40), (.17, .20, .38), pants))
+        shoe_obj = add(ball(cid + "_shoe", (side*.19, -.12, .14), (.20, .29, .12), dark))
+        arm_pivots.append(pivot_for_parts(cid + ("_right_arm_joint" if side > 0 else "_left_arm_joint"), root, (side*.43, -.015, 1.58), [arm_obj, hand_obj]))
+        arm_sides.append(side)
+        leg_pivots.append(pivot_for_parts(cid + ("_right_leg_joint" if side > 0 else "_left_leg_joint"), root, (side*.19, .02, .66), [leg_obj, shoe_obj]))
+        leg_sides.append(side)
     add(ball(cid + "_nose", (0, -.39, 2.04), (.055, .055, .065), skin))
     add(curve_tube(cid + "_smile", [(-.085, -.382, 1.91), (0, -.395, 1.89), (.085, -.382, 1.91)], .012, accent))
 
@@ -226,6 +252,13 @@ def human_actor(character, index, root, materials):
         for j in range(9):
             x = (j - 4) * .085
             add(ball(cid + "_fringe", (x, -.29, 2.40), (.07, .07, .10), hair))
+    ANIMATION_RIGS[cid] = {
+        "arms": arm_pivots,
+        "arm_sides": arm_sides,
+        "legs": leg_pivots,
+        "leg_sides": leg_sides,
+        "eyes": eye_objects,
+    }
     return parts
 
 
@@ -246,6 +279,7 @@ def cat_actor(character, root, materials):
     stripe = clay(cid + "_tabby_stripe", stripe_color, .97, .08)
     pink = clay(cid + "_ear_pink", (.70, .22, .23), .95, .08)
     parts = []
+    eye_objects = []
 
     def add(obj):
         obj.parent = root
@@ -258,9 +292,10 @@ def cat_actor(character, root, materials):
     for side in (-1, 1):
         add(ball(cid + "_ear", (side*.25, -.04, 1.61), (.14, .12, .22), orange))
         add(ball(cid + "_ear_inner", (side*.26, -.145, 1.62), (.075, .025, .12), pink))
-        add(ball(cid + "_eye_rim", (side*.14, -.36, 1.36), (.095, .035, .11), cream))
-        add(ball(cid + "_eye", (side*.14, -.391, 1.36), (.052, .020, .072), dark))
-        add(ball(cid + "_eye_glint", (side*.125, -.407, 1.39), (.014, .008, .016), eye_white))
+        eye_rim = add(ball(cid + "_eye_rim", (side*.14, -.36, 1.36), (.095, .035, .11), cream))
+        eye_obj = add(ball(cid + "_eye", (side*.14, -.391, 1.36), (.052, .020, .072), dark))
+        eye_glint = add(ball(cid + "_eye_glint", (side*.125, -.407, 1.39), (.014, .008, .016), eye_white))
+        eye_objects.extend([eye_rim, eye_obj, eye_glint])
         add(ball(cid + "_muzzle", (side*.085, -.375, 1.18), (.12, .065, .075), cream))
     add(ball(cid + "_nose", (0, -.435, 1.20), (.045, .03, .035), pink))
     add(curve_tube(cid + "_mouth", [(0, -.42, 1.17), (0, -.425, 1.12), (-.055, -.405, 1.10)], .009, dark))
@@ -286,12 +321,14 @@ def cat_actor(character, root, materials):
                 .006,
                 cream,
             ))
-    add(curve_tube(
+    tail_obj = add(curve_tube(
         cid + "_tail",
         [(.33, .17, .55), (.56, .18, .68), (.66, .14, .94), (.58, .08, 1.08)],
         .065,
         orange,
     ))
+    tail_pivot = pivot_for_parts(cid + "_tail_joint", root, (.33, .17, .55), [tail_obj])
+    ANIMATION_RIGS[cid] = {"tail": tail_pivot, "eyes": eye_objects}
     return parts
 
 
@@ -413,6 +450,56 @@ def animate_actor(root, cid, character_names, action, start, mid, end, target_x,
     root.keyframe_insert(data_path="location", frame=mid)
     root.keyframe_insert(data_path="rotation_euler", frame=mid)
     root.keyframe_insert(data_path="scale", frame=mid)
+
+    # Animate articulated limbs and cat tails using deterministic story-action cues.
+    rig = ANIMATION_RIGS.get(cid, {})
+    span = max(1, end - start)
+    walking = any(word in motion_text for word in ("berjalan", "melangkah", "mendekat", "maju", "mendekati", "keluar"))
+    waving = any(word in motion_text for word in ("melambai", "melambaikan tangan"))
+    reaching = any(word in motion_text for word in ("menyingkap", "mengangkat", "mengambil", "membantu", "menolong", "menyentuh", "menunjuk", "berjongkok", "menunduk"))
+    sample_frames = sorted({start + round(span * fraction) for fraction in (0, .125, .25, .375, .5, .625, .75, .875, 1)})
+
+    for pivots, sides, is_arm in (
+        (rig.get("arms", []), rig.get("arm_sides", []), True),
+        (rig.get("legs", []), rig.get("leg_sides", []), False),
+    ):
+        for pivot, side in zip(pivots, sides):
+            for frame in sample_frames:
+                t = (frame - start) / span
+                pivot.rotation_euler = (0.0, 0.0, 0.0)
+                if walking:
+                    phase = math.tau * 2.0 * t + (0 if side < 0 else math.pi)
+                    if is_arm:
+                        pivot.rotation_euler[0] = 0.38 * math.sin(phase)
+                    else:
+                        pivot.rotation_euler[0] = 0.52 * math.sin(phase)
+                elif is_arm and reaching and side > 0:
+                    lift = math.sin(math.pi * min(1.0, max(0.0, t / .35))) if t < .35 else (1.0 if t < .78 else max(0.0, (1.0 - t) / .22))
+                    pivot.rotation_euler[1] = -side * 0.82 * lift
+                    if waving:
+                        pivot.rotation_euler[0] = 0.24 * math.sin(math.tau * 3.0 * t) * lift
+                pivot.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+    tail = rig.get("tail")
+    if tail:
+        for fraction, angle in ((0, 0), (.25, .22), (.5, -.18), (.75, .22), (1, 0)):
+            tail.rotation_euler = (0, 0, angle)
+            tail.keyframe_insert(data_path="rotation_euler", frame=start + round(span * fraction))
+
+    # Small natural blinks keep faces from looking completely static.
+    for eye in rig.get("eyes", []):
+        base_scale = eye.scale.copy()
+        eye.scale = base_scale
+        eye.keyframe_insert(data_path="scale", frame=start)
+        for fraction in (.32, .72):
+            blink_frame = start + round(span * fraction)
+            eye.scale = (base_scale.x, base_scale.y, base_scale.z * .10)
+            eye.keyframe_insert(data_path="scale", frame=blink_frame)
+            eye.scale = base_scale
+            eye.keyframe_insert(data_path="scale", frame=min(end, blink_frame + 2))
+        eye.scale = base_scale
+        eye.keyframe_insert(data_path="scale", frame=end)
+
     root.location = (target_x, 0, 0)
     root.rotation_euler = (0, 0, 0)
     root.scale = base_scale
@@ -469,6 +556,7 @@ def validate_built_scene(scene, timeline, actors, subtitles):
 
 
 def build_scene(timeline):
+    ANIMATION_RIGS.clear()
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
     scene = bpy.context.scene
