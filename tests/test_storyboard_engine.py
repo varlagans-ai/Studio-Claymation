@@ -1,6 +1,14 @@
 import tempfile
 from pathlib import Path
+import struct
 import unittest
+
+
+def valid_glb_bytes():
+    payload = b"{}  "
+    chunk = struct.pack("<I", len(payload)) + b"JSON" + payload
+    total_length = 12 + len(chunk)
+    return b"glTF" + struct.pack("<II", 2, total_length) + chunk
 from tools.storyboard_engine import StoryboardError, compile_timeline, validate_storyboard, blender_resolution
 
 class StoryboardEngineTests(unittest.TestCase):
@@ -191,7 +199,7 @@ class ModelAssetPipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             model = Path(root) / "assets" / "models" / "hero.glb"
             model.parent.mkdir(parents=True)
-            model.write_bytes(b"glTF")
+            model.write_bytes(valid_glb_bytes())
             self.assertEqual(resolve_model_file(root, "assets/models/hero.glb"), model.resolve())
             result = resolve_storyboard_models(self.story, root)
             self.assertEqual(result[0]["resolved_path"], str(model.resolve()))
@@ -200,6 +208,24 @@ class ModelAssetPipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             with self.assertRaisesRegex(ModelAssetError, "does not exist"):
                 resolve_storyboard_models(self.story, root)
+
+    def test_rejects_invalid_glb_header(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = Path(root) / "broken.glb"
+            model.write_bytes(b"not-a-glb-file-with-enough-bytes")
+            with self.assertRaisesRegex(ModelAssetError, "invalid GLB header"):
+                resolve_model_file(root, "broken.glb")
+
+    def test_rejects_gltf_with_missing_external_buffer(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = Path(root) / "broken.gltf"
+            model.write_text(json.dumps({
+                "asset": {"version": "2.0"},
+                "buffers": [{"uri": "missing.bin", "byteLength": 64}],
+                "meshes": [],
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ModelAssetError, "missing or empty"):
+                resolve_model_file(root, "broken.gltf")
 
     def test_normalizes_transform_defaults_and_custom_values(self):
         refs = collect_model_references(self.story)
