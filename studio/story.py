@@ -22,7 +22,7 @@ def validate_story(story: Any) -> list[str]:
     if not isinstance(story, dict):
         return ["root: expected a JSON object"]
 
-    if story.get("schema_version") != 1:
+    if type(story.get("schema_version")) is not int or story.get("schema_version") != 1:
         errors.append("schema_version: expected integer 1")
 
     project = story.get("project")
@@ -130,7 +130,7 @@ def validate_story(story: Any) -> list[str]:
                     errors.append(f"{dp}: expected an object")
                     continue
                 speaker = line.get("speaker_id")
-                if speaker not in character_ids:
+                if not _is_nonempty_string(speaker) or speaker not in character_ids:
                     errors.append(f"{dp}.speaker_id: unknown character id {speaker!r}")
                 elif speaker not in participant_ids:
                     errors.append(f"{dp}.speaker_id: speaker {speaker!r} is not in this shot")
