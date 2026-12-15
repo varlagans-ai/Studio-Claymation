@@ -817,7 +817,7 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
                 if clip == "idle_breathe" and body:
                     _key_object_axis(body, "location", 2, frames, [0, .012, .020, .012, 0])
                 elif clip == "look_to_cat" and head:
-                    target_yaw = .28
+                    target_yaw = .52
                     _key_head_pose(
                         head, frames,
                         [0] * len(frames),
@@ -830,7 +830,7 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
                     # the direction established by the previous look-to-cat shot.
                     _key_head_pose(
                         head, frames,
-                        [0, .12, -.10, .06, 0],
+                        [0, .16, -.20, .10, 0],
                         [current_yaw] * len(frames)
                     )
                 else:
