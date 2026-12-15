@@ -1,30 +1,112 @@
 {
-  "title": "Contoh storyboard serbaguna",
+  "title": "Sapa Kecil di Studio",
   "fps": 24,
   "aspect_ratio": "9:16",
   "shots": [
     {
-      "name": "Establishing shot",
+      "name": "A Quiet Studio Morning",
       "duration_seconds": 3,
-      "location": "Jalan kecil di depan toko pada pagi hari",
+      "location": "Sudut studio miniatur yang hangat dengan dinding plester dan lantai kayu",
       "characters": [
-        {"id": "courier_01", "description": "Kurir dewasa memakai jaket oranye dan helm"}
+        {
+          "id": "clay_hero",
+          "description": "Pria muda claymation dengan rambut gelap tebal ikal, alis tebal, mata ekspresif, wajah ramah, hoodie hitam, celana gelap, dan sepatu handmade. Wajah, rambut, dan proporsinya harus konsisten di semua shot.",
+          "prototype": "hero"
+        },
+        {
+          "id": "orange_tabby",
+          "description": "Kucing oren tabby gembul dengan belang jingga gelap, perut bulat, kaki pendek, mata ekspresif, dan ekor melengkung; seluruhnya bertekstur plastisin.",
+          "prototype": "orange_tabby"
+        }
       ],
-      "props": [{"id": "motorcycle_01", "description": "Sepeda motor bebek dengan tas pengiriman"}],
-      "actions": [{"character_id": "courier_01", "description": "Mengendarai motor perlahan lalu berhenti"}],
-      "camera": {"shot": "wide", "movement": "slow_push_in"}
+      "props": [],
+      "actions": [
+        {
+          "character_id": "clay_hero",
+          "description": "Berdiri santai sambil bernapas pelan.",
+          "animation_clip": "idle_breathe"
+        },
+        {
+          "character_id": "orange_tabby",
+          "description": "Duduk tenang dengan gerakan ekor kecil.",
+          "animation_clip": "cat_idle"
+        }
+      ],
+      "camera": {
+        "shot": "wide",
+        "movement": "static",
+        "target": [0.0, 0.0, 1.72]
+      }
     },
     {
-      "name": "Dialogue close-up",
-      "duration_seconds": 4,
-      "location": "Depan pintu toko",
+      "name": "The Cat Says Hello",
+      "duration_seconds": 3,
+      "location": "Sudut studio miniatur yang hangat dengan dinding plester dan lantai kayu",
       "characters": [
-        {"id": "courier_01", "description": "Kurir dewasa memakai jaket oranye dan helm"},
-        {"id": "customer_01", "description": "Pelanggan dewasa memakai kemeja biru"}
+        {
+          "id": "clay_hero",
+          "description": "Pria muda claymation dengan rambut gelap tebal ikal, alis tebal, mata ekspresif, wajah ramah, hoodie hitam, celana gelap, dan sepatu handmade. Wajah, rambut, dan proporsinya harus konsisten di semua shot.",
+          "prototype": "hero"
+        },
+        {
+          "id": "orange_tabby",
+          "description": "Kucing oren tabby gembul dengan belang jingga gelap, perut bulat, kaki pendek, mata ekspresif, dan ekor melengkung; seluruhnya bertekstur plastisin.",
+          "prototype": "orange_tabby"
+        }
       ],
-      "props": [{"id": "parcel_01", "description": "Paket kardus kecil"}],
-      "actions": [{"character_id": "customer_01", "description": "Menerima paket dan tersenyum"}],
-      "camera": {"shot": "medium_two_shot", "movement": "static"}
+      "props": [],
+      "actions": [
+        {
+          "character_id": "clay_hero",
+          "description": "Menoleh lembut ke arah kucing.",
+          "animation_clip": "look_to_cat"
+        },
+        {
+          "character_id": "orange_tabby",
+          "description": "Mengibaskan ekor ke kiri dan ke kanan.",
+          "animation_clip": "cat_tail_sway"
+        }
+      ],
+      "camera": {
+        "shot": "medium_two_shot",
+        "movement": "slow_push_in",
+        "target": [0.0, 0.0, 1.72]
+      }
+    },
+    {
+      "name": "A Friendly Nod",
+      "duration_seconds": 2,
+      "location": "Sudut studio miniatur yang hangat dengan dinding plester dan lantai kayu",
+      "characters": [
+        {
+          "id": "clay_hero",
+          "description": "Pria muda claymation dengan rambut gelap tebal ikal, alis tebal, mata ekspresif, wajah ramah, hoodie hitam, celana gelap, dan sepatu handmade. Wajah, rambut, dan proporsinya harus konsisten di semua shot.",
+          "prototype": "hero"
+        },
+        {
+          "id": "orange_tabby",
+          "description": "Kucing oren tabby gembul dengan belang jingga gelap, perut bulat, kaki pendek, mata ekspresif, dan ekor melengkung; seluruhnya bertekstur plastisin.",
+          "prototype": "orange_tabby"
+        }
+      ],
+      "props": [],
+      "actions": [
+        {
+          "character_id": "clay_hero",
+          "description": "Mengangguk kecil dengan ekspresi ramah.",
+          "animation_clip": "head_nod"
+        },
+        {
+          "character_id": "orange_tabby",
+          "description": "Berkedip sekali dengan gerakan alami.",
+          "animation_clip": "cat_blink"
+        }
+      ],
+      "camera": {
+        "shot": "medium_two_shot",
+        "movement": "static",
+        "target": [0.0, 0.0, 1.72]
+      }
     }
   ]
 }
