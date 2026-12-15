@@ -17,6 +17,82 @@ class ModelAssetError(ValueError):
     """Raised when a storyboard model reference cannot be resolved safely."""
 
 
+def _resolve_gltf_resource(candidate: Path, project_root: Path, uri: str) -> Path | None:
+    if not isinstance(uri, str) or not uri:
+        raise ModelAssetError(f"{candidate.name}: glTF resource URI must be a non-empty string")
+    if uri.startswith("data:"):
+        return None
+    parsed = urlsplit(uri)
+    if parsed.scheme or parsed.netloc or parsed.query or parsed.fragment:
+        raise ModelAssetError(
+            f"{candidate.name}: remote or decorated glTF resource URLs are not supported"
+        )
+    decoded = unquote(parsed.path)
+    resource_relative = Path(decoded)
+    if resource_relative.is_absolute() or ".." in resource_relative.parts:
+        raise ModelAssetError(
+            f"{candidate.name}: unsafe external resource path {uri!r}"
+        )
+    resource = (candidate.parent / resource_relative).resolve()
+    try:
+        resource.relative_to(project_root)
+    except ValueError as exc:
+        raise ModelAssetError(
+            f"{candidate.name}: external resource escapes the repository: {uri!r}"
+        ) from exc
+    if not resource.is_file() or resource.stat().st_size == 0:
+        raise ModelAssetError(
+            f"{candidate.name}: external resource is missing or empty: {uri!r}"
+        )
+    return resource
+
+
+def _validate_gltf_document(
+    data: dict,
+    candidate: Path,
+    project_root: Path,
+    *,
+    embedded_binary_length: int | None = None,
+) -> None:
+    if not isinstance(data, dict):
+        raise ModelAssetError(f"{candidate.name}: glTF root must be an object")
+    asset = data.get("asset")
+    if not isinstance(asset, dict) or asset.get("version") != "2.0":
+        raise ModelAssetError(f"{candidate.name} is not a valid glTF 2.0 document")
+
+    buffers = data.get("buffers", [])
+    images = data.get("images", [])
+    for kind, entries in (("buffers", buffers), ("images", images)):
+        if not isinstance(entries, list):
+            raise ModelAssetError(f"{candidate.name}: glTF {kind} must be an array")
+        for index, item in enumerate(entries):
+            if not isinstance(item, dict):
+                raise ModelAssetError(f"{candidate.name}: glTF {kind}[{index}] must be an object")
+            uri = item.get("uri")
+            if uri:
+                _resolve_gltf_resource(candidate, project_root, uri)
+            elif kind == "buffers":
+                # Only the GLB's first buffer may be backed by its BIN chunk.
+                if index != 0 or embedded_binary_length is None:
+                    raise ModelAssetError(
+                        f"{candidate.name}: glTF buffers[{index}] has no URI or GLB BIN chunk"
+                    )
+                byte_length = item.get("byteLength")
+                if (
+                    isinstance(byte_length, bool)
+                    or not isinstance(byte_length, int)
+                    or byte_length < 0
+                    or byte_length > embedded_binary_length
+                ):
+                    raise ModelAssetError(
+                        f"{candidate.name}: glTF buffers[0].byteLength exceeds its GLB BIN chunk"
+                    )
+            elif "bufferView" not in item:
+                raise ModelAssetError(
+                    f"{candidate.name}: glTF images[{index}] is missing its URI/bufferView"
+                )
+
+
 def _validate_model_container(candidate: Path, project_root: Path) -> None:
     extension = candidate.suffix.lower()
     size = candidate.stat().st_size
@@ -24,16 +100,43 @@ def _validate_model_container(candidate: Path, project_root: Path) -> None:
         raise ModelAssetError(f"model file is too small or invalid: {candidate.name}")
 
     if extension == ".glb":
-        with candidate.open("rb") as stream:
-            header = stream.read(12)
-        if len(header) != 12 or header[:4] != b"glTF":
+        content = candidate.read_bytes()
+        if content[:4] != b"glTF" or len(content) < 12:
             raise ModelAssetError(f"invalid GLB header: {candidate.name}")
-        version, declared_length = struct.unpack("<II", header[4:12])
-        if version != 2 or declared_length != size:
+        version, declared_length = struct.unpack_from("<II", content, 4)
+        if version != 2 or declared_length != len(content):
             raise ModelAssetError(
                 f"invalid GLB version/length in {candidate.name}: "
-                f"version={version}, declared={declared_length}, actual={size}"
+                f"version={version}, declared={declared_length}, actual={len(content)}"
             )
+
+        offset = 12
+        chunks = []
+        while offset < len(content):
+            if len(content) - offset < 8:
+                raise ModelAssetError(f"{candidate.name}: truncated GLB chunk header")
+            chunk_length, chunk_type = struct.unpack_from("<II", content, offset)
+            offset += 8
+            chunk_end = offset + chunk_length
+            if chunk_length % 4 or chunk_end > len(content):
+                raise ModelAssetError(f"{candidate.name}: invalid GLB chunk length")
+            chunks.append((chunk_type, content[offset:chunk_end]))
+            offset = chunk_end
+        if offset != len(content) or not chunks or chunks[0][0] != 0x4E4F534A:
+            raise ModelAssetError(f"{candidate.name}: first GLB chunk must be a complete JSON chunk")
+
+        try:
+            gltf_data = json.loads(chunks[0][1].decode("utf-8").rstrip(" \t\r\n\0"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ModelAssetError(f"{candidate.name}: invalid GLB JSON chunk") from exc
+        binary_chunks = [payload for chunk_type, payload in chunks[1:] if chunk_type == 0x004E4942]
+        if len(binary_chunks) > 1:
+            raise ModelAssetError(f"{candidate.name}: GLB may contain only one BIN chunk")
+        embedded_binary_length = len(binary_chunks[0]) if binary_chunks else None
+        _validate_gltf_document(
+            gltf_data, candidate, project_root,
+            embedded_binary_length=embedded_binary_length,
+        )
         return
 
     if extension == ".blend":
@@ -43,62 +146,55 @@ def _validate_model_container(candidate: Path, project_root: Path) -> None:
             raise ModelAssetError(f"invalid Blender file header: {candidate.name}")
         return
 
-    if extension != ".gltf":
+    if extension == ".gltf":
+        try:
+            data = json.loads(candidate.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ModelAssetError(f"invalid glTF JSON file: {candidate.name}") from exc
+        _validate_gltf_document(data, candidate, project_root)
         return
 
-    try:
-        data = json.loads(candidate.read_text(encoding="utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ModelAssetError(f"invalid glTF JSON file: {candidate.name}") from exc
-    if not isinstance(data, dict) or data.get("asset", {}).get("version") != "2.0":
-        raise ModelAssetError(f"{candidate.name} is not a valid glTF 2.0 document")
-
-    resources = []
-    for kind in ("buffers", "images"):
-        entries = data.get(kind, [])
-        if not isinstance(entries, list):
-            raise ModelAssetError(f"{candidate.name}: glTF {kind} must be an array")
-        for index, item in enumerate(entries):
-            if not isinstance(item, dict):
-                raise ModelAssetError(f"{candidate.name}: glTF {kind}[{index}] must be an object")
-            uri = item.get("uri")
-            if not uri:
-                if kind == "buffers" or "bufferView" not in item:
-                    raise ModelAssetError(
-                        f"{candidate.name}: glTF {kind}[{index}] is missing its URI/bufferView"
-                    )
+    if extension == ".obj":
+        try:
+            text = candidate.read_text(encoding="utf-8", errors="strict")
+        except UnicodeDecodeError as exc:
+            raise ModelAssetError(f"OBJ is not valid UTF-8 text: {candidate.name}") from exc
+        vertices = 0
+        faces = 0
+        material_libraries = []
+        for line in text.splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
                 continue
-            if not isinstance(uri, str):
-                raise ModelAssetError(f"{candidate.name}: glTF resource URI must be a string")
-            if uri.startswith("data:"):
+            if stripped.startswith("v "):
+                vertices += 1
+            elif stripped.startswith("f "):
+                faces += 1
+            elif stripped.startswith("mtllib "):
+                material_libraries.extend(stripped.split()[1:])
+        if vertices < 3 or faces < 1:
+            raise ModelAssetError(f"{candidate.name}: OBJ must contain vertices and faces")
+        for library in material_libraries:
+            material_path = _resolve_gltf_resource(candidate, project_root, library)
+            if material_path is None:
                 continue
-            parsed = urlsplit(uri)
-            if parsed.scheme or parsed.netloc:
-                raise ModelAssetError(
-                    f"{candidate.name}: remote glTF resource URLs are not supported"
-                )
-            decoded = unquote(parsed.path)
-            resource_relative = Path(decoded)
-            if resource_relative.is_absolute() or ".." in resource_relative.parts:
-                raise ModelAssetError(
-                    f"{candidate.name}: unsafe external resource path {uri!r}"
-                )
-            resource = (candidate.parent / resource_relative).resolve()
             try:
-                resource.relative_to(project_root)
-            except ValueError as exc:
-                raise ModelAssetError(
-                    f"{candidate.name}: external resource escapes the repository: {uri!r}"
-                ) from exc
-            if not resource.is_file() or resource.stat().st_size == 0:
-                raise ModelAssetError(
-                    f"{candidate.name}: external resource is missing or empty: {uri!r}"
-                )
-            resources.append(resource)
+                material_text = material_path.read_text(encoding="utf-8")
+            except UnicodeDecodeError as exc:
+                raise ModelAssetError(f"{candidate.name}: invalid MTL file {library!r}") from exc
+            for line in material_text.splitlines():
+                stripped = line.strip()
+                if stripped.startswith(("map_Ka ", "map_Kd ", "map_Ks ", "map_Bump ", "bump ")):
+                    texture_uri = stripped.split(maxsplit=1)[1].strip()
+                    _resolve_gltf_resource(material_path, project_root, texture_uri)
+        return
 
-    # Report the number of local dependencies to make asset inspection easier.
-    print(f"GLTF_DEPENDENCIES_VALID {candidate.name} resources={len(resources)}")
-
+    if extension == ".fbx":
+        with candidate.open("rb") as stream:
+            header = stream.read(32)
+        if not (header.startswith(b"Kaydara FBX Binary") or header.lstrip().startswith(b"; FBX")):
+            raise ModelAssetError(f"invalid FBX header: {candidate.name}")
+        return
 
 def resolve_model_file(project_root, relative_path):
     if not isinstance(relative_path, str) or not relative_path.strip():
