@@ -7,14 +7,31 @@ import re
 GROUP_CUES = ("ketiganya", "keempatnya", "kelimanya", "semuanya", "mereka", "bersama-sama")
 
 
+def _is_subject_reference(text: str, index: int) -> bool:
+    """Whether a character mention begins a clause as its actor, not as an object."""
+    prefix = text[:index].rstrip()
+    if not prefix or prefix[-1] in ".!?;":
+        return True
+    lowered = prefix.casefold()
+    return any(
+        lowered.endswith(connector)
+        for connector in ("lalu", "kemudian", "setelah itu", "sementara itu", "akhirnya")
+    )
+
+
 def extract_actor_action(action: str, actor_name: str, character_names: list[str] | tuple[str, ...] = ()) -> str:
-    """Return the text for one actor without inheriting the next actor's action."""
+    """Keep one actor's text while ending at the next character acting as a subject.
+
+    Character names may first appear as objects (for example, a kitten being approached)
+    before they become the subject of the next clause. Only subject references to *other*
+    characters end the current actor's clause.
+    """
     text = str(action or "").strip()
     target = str(actor_name or "").strip()
     if not text or not target:
         return ""
 
-    target_match = re.search(r"(?<!\w)" + re.escape(target) + r"(?!\w)", text, flags=re.IGNORECASE)
+    target_match = re.search(r"(?<!\\w)" + re.escape(target) + r"(?!\\w)", text, flags=re.IGNORECASE)
     if target_match is None:
         lowered = text.casefold()
         return text if any(cue in lowered for cue in GROUP_CUES) else ""
@@ -25,14 +42,21 @@ def extract_actor_action(action: str, actor_name: str, character_names: list[str
         other = str(other or "").strip()
         if not other or other.casefold() == target.casefold():
             continue
-        match = re.search(
-            r"(?<!\w)" + re.escape(other) + r"(?!\w)",
-            text[start + len(target):],
-            flags=re.IGNORECASE,
-        )
-        if match is not None:
-            stop = min(stop, start + len(target) + match.start())
-    return text[start:stop].strip(" \t\r\n,;:-")
+        search_from = start + len(target)
+        while search_from < len(text):
+            match = re.search(
+                r"(?<!\\w)" + re.escape(other) + r"(?!\\w)",
+                text[search_from:],
+                flags=re.IGNORECASE,
+            )
+            if match is None:
+                break
+            candidate = search_from + match.start()
+            if _is_subject_reference(text, candidate):
+                stop = min(stop, candidate)
+                break
+            search_from = candidate + len(other)
+    return text[start:stop].strip(" \\t\\r\\n,;:-")
 
 
 def _has(text: str, *terms: str) -> bool:
