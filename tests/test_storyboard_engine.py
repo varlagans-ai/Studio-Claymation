@@ -82,6 +82,48 @@ class AssetManifestTests(unittest.TestCase):
         with self.assertRaises(AssetManifestError):
             build_asset_manifest(self.story)
 
+    def test_preserves_builtin_prototype_and_animation_clip(self):
+        story = {
+            "title": "Prototype story",
+            "shots": [{
+                "name": "Hello",
+                "location": "Studio",
+                "characters": [{
+                    "id": "hero", "description": "Young man", "prototype": "hero"
+                }],
+                "props": [],
+                "actions": [{
+                    "character_id": "hero",
+                    "description": "Looks to the side",
+                    "animation_clip": "look_to_cat",
+                }],
+            }],
+        }
+        manifest = build_asset_manifest(story)
+        self.assertEqual(manifest["schema_version"], 2)
+        self.assertEqual(manifest["characters"][0]["prototype"], "hero")
+        self.assertEqual(
+            manifest["shot_actions"][0]["actions"][0]["animation_clip"],
+            "look_to_cat",
+        )
+
+    def test_rejects_prototype_and_model_path_together(self):
+        story = {
+            "title": "Invalid prototype",
+            "shots": [{
+                "name": "Hello",
+                "location": "Studio",
+                "characters": [{
+                    "id": "hero", "description": "Young man",
+                    "prototype": "hero", "model_path": "assets/hero.glb",
+                }],
+                "props": [],
+                "actions": [],
+            }],
+        }
+        with self.assertRaisesRegex(AssetManifestError, "both prototype and model_path"):
+            build_asset_manifest(story)
+
 
 import tempfile
 from pathlib import Path
