@@ -135,11 +135,50 @@ bad_storyboard = {
 try:
     import_storyboard_models(bad_storyboard, ROOT)
 except RuntimeError as exc:
-    assert "not actually skinned" in str(exc), str(exc)
+    assert "not fully skinned" in str(exc), str(exc)
 else:
     raise AssertionError("An unskinned armature was incorrectly accepted as a rigged character")
 finally:
     bad_model_path.unlink(missing_ok=True)
+
+# A mesh with one weighted vertex is also invalid: all deforming vertices
+# must be weighted or explicitly parented to a named rig bone.
+partial_model_path = output / "partial_skin_smoke.blend"
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+partial_mesh = bpy.context.object
+bpy.ops.object.armature_add(location=(0, 0, 0))
+partial_rig = bpy.context.object
+partial_bone = partial_rig.data.bones[0]
+partial_group = partial_mesh.vertex_groups.new(name=partial_bone.name)
+partial_group.add([0], 1.0, "REPLACE")
+partial_modifier = partial_mesh.modifiers.new("Partial Armature Deform", "ARMATURE")
+partial_modifier.object = partial_rig
+partial_mesh.parent = partial_rig
+partial_mesh.matrix_parent_inverse = partial_rig.matrix_world.inverted()
+bpy.data.libraries.write(str(partial_model_path), {partial_mesh, partial_rig})
+bpy.data.objects.remove(partial_mesh, do_unlink=True)
+bpy.data.objects.remove(partial_rig, do_unlink=True)
+
+partial_storyboard = {
+    "shots": [{
+        "characters": [{
+            "id": "partial_character",
+            "description": "Partially weighted test actor",
+            "model_path": "output/partial_skin_smoke.blend",
+        }],
+        "props": [],
+        "actions": [],
+    }]
+}
+try:
+    import_storyboard_models(partial_storyboard, ROOT)
+except RuntimeError as exc:
+    assert "not fully skinned" in str(exc), str(exc)
+    assert "1/8 vertices weighted" in str(exc), str(exc)
+else:
+    raise AssertionError("A partially weighted character mesh was incorrectly accepted")
+finally:
+    partial_model_path.unlink(missing_ok=True)
 
 # A prop import containing only an Empty object must not be treated as
 # a usable asset: it would render nothing while the pipeline reported success.
