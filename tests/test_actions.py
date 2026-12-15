@@ -23,6 +23,7 @@ class ActorActionTests(unittest.TestCase):
         self.assertIn("merendahkan kepala", induk_action)
         self.assertIn("menyentuh dahi Kiko", induk_action)
         self.assertNotIn("Mimi duduk", induk_action)
+        self.assertTrue(classify_action(induk_action)["lower_head"])
         kiko_action = extract_actor_action(action, "Kiko", self.names)
         self.assertIn("berlari kecil", kiko_action)
         self.assertNotIn("Induk merendahkan", kiko_action)
