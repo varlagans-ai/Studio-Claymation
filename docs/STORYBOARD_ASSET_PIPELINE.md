@@ -1,18 +1,40 @@
 # Storyboard-first character and asset pipeline
 
-This branch adds a separate asset bootstrap and Blender smoke test. It does not replace the legacy scene renderer.
+The integrated renderer now supports two paths:
 
-## Starter assets
-- Human: Quaternius Universal Base Characters (CC0 1.0), imported as glTF with binary and texture dependencies.
-- Cat: Vuena free-low-poly-animals-cc0 sample (CC0 1.0), imported as GLB with rig and animation clips.
-- Exact source URLs and license notes are written to assets/library/ASSET_SOURCES.md by the workflow.
-- Starter meshes are placeholders for the final sculpted clay designs; the smoke preview is not the finished look.
+1. **Built-in offline prototypes** for the approved clay hero and orange tabby. This path needs no cloud API key and is the default sample in `storyboard/example.json`.
+2. **Explicit external model assets** supplied as project-local GLB, glTF, FBX, OBJ, or BLEND files. These are imported, given a tactile clay material treatment, and locally auto-rigged when they do not already contain an armature.
 
-## Run
-Use GitHub Actions -> Storyboard Asset Smoke Test -> Run workflow. It downloads the two starter assets, validates that both rigs import and animation actions exist, renders one preview, then uploads the PNG and source/license notes.
+## Built-in sample
 
-## Storyboard contract
-Create a JSON file based on storyboards/storyboard.example.json. Each shot has a stable ID, duration, location, camera instructions, character actions, dialogue and sound cues. The next stage will translate this declarative shot list into Blender scenes and animation tracks. Unknown asset IDs or animation names must fail validation rather than silently render incorrect content.
+Character records may set one of these exact values:
 
-## Current limits
-This is the first asset-ingestion stage, not yet a natural-language storyboard-to-video generator. Arbitrary stories still require scene/prop selection, animation retargeting, camera blocking, dialogue/audio generation, and render validation. Keep the existing renderer unchanged until this branch passes its smoke test.
+- `prototype: "hero"`
+- `prototype: "orange_tabby"`
+
+Do not set both `prototype` and `model_path` on the same character. The production gate rejects unknown prototype names.
+
+Supported motion clips:
+
+| Prototype | Clip names |
+|---|---|
+| `hero` | `idle_breathe`, `look_to_cat`, `head_nod` |
+| `orange_tabby` | `cat_idle`, `cat_tail_sway`, `cat_blink`, `cat_bounce` |
+
+Every shot action must include a supported `animation_clip`. The clip is keyframed over that shot's compiled frame range. Text in the `description` field is for meaning and documentation; it is not interpreted as an animation generator.
+
+## External model assets
+
+A character or prop can specify a project-relative `model_path`. Supported formats are GLB, glTF, FBX, OBJ, and BLEND. Paths must stay inside the repository and files must exist. The importer keeps model hierarchy intact, applies a procedural tactile-clay finish, and writes `output/model_import_report.json`. For an unrigged character, the local generic rig is validated before import succeeds.
+
+An imported character action must refer to a real animation action included in its model file. A missing clip, missing armature, or invalid model fails the render rather than silently producing a static actor.
+
+## CI checks
+
+GitHub Actions validates the storyboard engine and production gate, imports a test model, tests the local auto-rig, runs the built-in hero/tabby action smoke test, and renders a preview. A full MP4 run is exposed through the `Render Claymation` workflow's `workflow_dispatch` mode after the readiness gate passes.
+
+## Current limitations
+
+This is not yet an arbitrary natural-language text-to-video system. The built-in motion library is intentionally small. External models require actual model files and compatible animation actions; props still require explicit model files. Automatic story interpretation, advanced acting, full-body retargeting, lip sync, dialogue/audio generation, and artistic review remain separate stages.
+
+The default prototype is intended for workflow validation and short demonstrations, not as a final replacement for a fully sculpted and rig-tested hero and quadruped cat asset.
