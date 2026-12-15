@@ -58,6 +58,43 @@ model_report = json.loads(
 )
 assert {item["prototype"] for item in model_report} == {"hero", "orange_tabby"}, model_report
 
+# Validate that the look-to-cat action reaches its target and the next
+# shot keeps the same yaw instead of snapping the face back to camera.
+scene.frame_set(109)
+look_yaw = head_pivot.rotation_euler.z
+assert look_yaw > 0.06, f"Hero did not turn toward the cat: {look_yaw}"
+scene.frame_set(144)
+yaw_before_cut = head_pivot.rotation_euler.z
+scene.frame_set(145)
+yaw_after_cut = head_pivot.rotation_euler.z
+assert abs(yaw_after_cut - yaw_before_cut) < 1e-4, (
+    f"Head yaw snapped at the shot boundary: {yaw_before_cut} -> {yaw_after_cut}"
+)
+
+# Verify that the third shot contains an actual nod and a cat blink.
+scene.frame_set(169)
+assert abs(head_pivot.rotation_euler.x - (-0.020)) < 1e-4, (
+    f"Head nod keyframe missing at shot 3 midpoint: {head_pivot.rotation_euler.x}"
+)
+assert all(abs(eye.scale.z / eye.scale.x - 0.10) < 1e-3 for eye in eyes), (
+    "Cat blink does not close both eyes at the action midpoint"
+)
+
+# The tail's animated local location must move during shot 2 and return at the cut.
+tail = bpy.data.objects.get("Curled tabby tail")
+scene.frame_set(109)
+tail_mid = tail.location.x
+scene.frame_set(144)
+tail_end = tail.location.x
+scene.frame_set(145)
+tail_next = tail.location.x
+assert abs(tail_mid) > 0.02, f"Tail sway did not move: {tail_mid}"
+assert abs(tail_end - tail_next) < 1e-4, (
+    f"Tail popped at the shot boundary: {tail_end} -> {tail_next}"
+)
+
+scene.frame_set(scene.frame_start)
+
 print("BLENDER_PROTOTYPE_ANIMATION_SMOKE_OK", {
     "frames": scene.frame_end,
     "fps": scene.render.fps,
