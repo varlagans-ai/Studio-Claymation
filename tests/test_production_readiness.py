@@ -1,9 +1,17 @@
 import json
+import struct
 import tempfile
 import unittest
 from pathlib import Path
 
 from tools.validate_production_readiness import validate
+
+
+def valid_glb_bytes():
+    payload = b"{}  "
+    chunk = struct.pack("<I", len(payload)) + b"JSON" + payload
+    total_length = 12 + len(chunk)
+    return b"glTF" + struct.pack("<II", 2, total_length) + chunk
 
 
 class ProductionReadinessTests(unittest.TestCase):
@@ -36,7 +44,7 @@ class ProductionReadinessTests(unittest.TestCase):
             root = Path(temp)
             model = root / "assets" / "hero.glb"
             model.parent.mkdir(parents=True)
-            model.write_bytes(b"glTF" + b"0" * 32)
+            model.write_bytes(valid_glb_bytes())
             storyboard = {
                 "shots": [{
                     "characters": [{"id": "hero", "model_path": "assets/hero.glb"}],
@@ -93,6 +101,28 @@ class ProductionReadinessTests(unittest.TestCase):
             errors = validate(str(path), root)
             self.assertTrue(any("multiple character IDs" in error for error in errors))
 
+    def test_invalid_glb_container_is_not_production_ready(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = root / "assets" / "hero.glb"
+            model.parent.mkdir(parents=True)
+            model.write_bytes(b"this-is-not-a-valid-glb-container")
+            storyboard = {
+                "shots": [{
+                    "characters": [{"id": "hero", "model_path": "assets/hero.glb"}],
+                    "props": [],
+                    "actions": [{
+                        "character_id": "hero",
+                        "description": "walks forward",
+                        "animation_clip": "Walk",
+                    }],
+                }]
+            }
+            path = root / "storyboard.json"
+            path.write_text(json.dumps(storyboard), encoding="utf-8")
+            errors = validate(str(path), root)
+            self.assertTrue(any("invalid GLB header" in error for error in errors), errors)
+
     def test_empty_model_path_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -127,7 +157,7 @@ class ProductionReadinessTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             model = root / "hero.glb"
-            model.write_bytes(b"glTF" + b"0" * 24)
+            model.write_bytes(valid_glb_bytes())
             storyboard = {
                 "shots": [{
                     "characters": [{
