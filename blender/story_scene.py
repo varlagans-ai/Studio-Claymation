@@ -206,29 +206,42 @@ def main():
                     target_x = (slot - (len(active)-1)/2) * 1.25
                     root.location = (target_x, 0, 0)
                     root.keyframe_insert(data_path="location", frame=start)
-                    root.location = (target_x + (0.12 if slot % 2 == 0 else -0.12), 0, .035)
+                    action = shot["action"].lower()
+                    if any(word in action for word in ("berjalan", "melangkah", "mendekat", "maju")):
+                        movement = 0.38
+                    elif any(word in action for word in ("mundur", "menjauh")):
+                        movement = -0.32
+                    else:
+                        movement = 0.10 if slot % 2 == 0 else -0.10
+                    root.location = (target_x + movement, 0, .035)
                     root.keyframe_insert(data_path="location", frame=mid)
                     root.location = (target_x, 0, 0)
                     root.keyframe_insert(data_path="location", frame=end)
+                    if any(word in action for word in ("menoleh", "melihat", "menatap")):
+                        root.rotation_euler.z = -0.16 if slot % 2 == 0 else 0.16
+                        root.keyframe_insert(data_path="rotation_euler", frame=mid)
+                        root.rotation_euler.z = 0
+                        root.keyframe_insert(data_path="rotation_euler", frame=end)
             camera.data.ortho_scale = 4.0 if re.search(r"close|close-up", shot["camera"], re.I) else 5.6
             camera.data.keyframe_insert(data_path="ortho_scale", frame=start)
             camera.data.keyframe_insert(data_path="ortho_scale", frame=end)
             # A subtitle card is timed to the shot; speaker name is included for clarity.
             lines = shot.get("dialogue", [])
-            if lines:
-                line = lines[0]
-                names = {c["id"]: c["name"] for c in timeline["characters"]}
+            names = {c["id"]: c["name"] for c in timeline["characters"]}
+            for line_index, line in enumerate(lines):
+                line_start = start + (end-start+1) * line_index // len(lines)
+                line_end = start + (end-start+1) * (line_index+1) // len(lines) - 1
                 subtitle = text_object(
-                    "Dialogue_" + shot["id"],
+                    "Dialogue_" + shot["id"] + "_" + str(line_index+1),
                     names.get(line["speaker_id"], line["speaker_id"]) + ": " + line["text"],
-                    (0,-3.55,.42), .19, title_mat
+                    (0,-3.55,.42), .17, title_mat
                 )
-                subtitle.keyframe_insert(data_path="hide_render", frame=start-1)
+                subtitle.keyframe_insert(data_path="hide_render", frame=line_start-1)
                 subtitle.hide_render = False
-                subtitle.keyframe_insert(data_path="hide_render", frame=start)
-                subtitle.keyframe_insert(data_path="hide_render", frame=end)
+                subtitle.keyframe_insert(data_path="hide_render", frame=line_start)
+                subtitle.keyframe_insert(data_path="hide_render", frame=line_end)
                 subtitle.hide_render = True
-                subtitle.keyframe_insert(data_path="hide_render", frame=end+1)
+                subtitle.keyframe_insert(data_path="hide_render", frame=line_end+1)
             # The action remains traceable in scene metadata for future semantic animation.
             scene["shot_" + shot["id"] + "_action"] = shot["action"]
             scene["shot_" + shot["id"] + "_camera"] = shot["camera"]
