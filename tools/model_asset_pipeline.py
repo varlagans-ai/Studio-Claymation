@@ -5,13 +5,99 @@ This is a safe project-relative asset resolver, not a text-to-3D generator.
 from __future__ import annotations
 
 from pathlib import Path
+import json
 import math
+import struct
+from urllib.parse import unquote, urlsplit
 
 SUPPORTED_MODEL_EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".blend"}
 
 
 class ModelAssetError(ValueError):
     """Raised when a storyboard model reference cannot be resolved safely."""
+
+
+def _validate_model_container(candidate: Path, project_root: Path) -> None:
+    extension = candidate.suffix.lower()
+    size = candidate.stat().st_size
+    if size < 16:
+        raise ModelAssetError(f"model file is too small or invalid: {candidate.name}")
+
+    if extension == ".glb":
+        with candidate.open("rb") as stream:
+            header = stream.read(12)
+        if len(header) != 12 or header[:4] != b"glTF":
+            raise ModelAssetError(f"invalid GLB header: {candidate.name}")
+        version, declared_length = struct.unpack("<II", header[4:12])
+        if version != 2 or declared_length != size:
+            raise ModelAssetError(
+                f"invalid GLB version/length in {candidate.name}: "
+                f"version={version}, declared={declared_length}, actual={size}"
+            )
+        return
+
+    if extension == ".blend":
+        with candidate.open("rb") as stream:
+            header = stream.read(7)
+        if header != b"BLENDER":
+            raise ModelAssetError(f"invalid Blender file header: {candidate.name}")
+        return
+
+    if extension != ".gltf":
+        return
+
+    try:
+        data = json.loads(candidate.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ModelAssetError(f"invalid glTF JSON file: {candidate.name}") from exc
+    if not isinstance(data, dict) or data.get("asset", {}).get("version") != "2.0":
+        raise ModelAssetError(f"{candidate.name} is not a valid glTF 2.0 document")
+
+    resources = []
+    for kind in ("buffers", "images"):
+        entries = data.get(kind, [])
+        if not isinstance(entries, list):
+            raise ModelAssetError(f"{candidate.name}: glTF {kind} must be an array")
+        for index, item in enumerate(entries):
+            if not isinstance(item, dict):
+                raise ModelAssetError(f"{candidate.name}: glTF {kind}[{index}] must be an object")
+            uri = item.get("uri")
+            if not uri:
+                if kind == "buffers" or "bufferView" not in item:
+                    raise ModelAssetError(
+                        f"{candidate.name}: glTF {kind}[{index}] is missing its URI/bufferView"
+                    )
+                continue
+            if not isinstance(uri, str):
+                raise ModelAssetError(f"{candidate.name}: glTF resource URI must be a string")
+            if uri.startswith("data:"):
+                continue
+            parsed = urlsplit(uri)
+            if parsed.scheme or parsed.netloc:
+                raise ModelAssetError(
+                    f"{candidate.name}: remote glTF resource URLs are not supported"
+                )
+            decoded = unquote(parsed.path)
+            resource_relative = Path(decoded)
+            if resource_relative.is_absolute() or ".." in resource_relative.parts:
+                raise ModelAssetError(
+                    f"{candidate.name}: unsafe external resource path {uri!r}"
+                )
+            resource = (candidate.parent / resource_relative).resolve()
+            try:
+                resource.relative_to(project_root)
+            except ValueError as exc:
+                raise ModelAssetError(
+                    f"{candidate.name}: external resource escapes the repository: {uri!r}"
+                ) from exc
+            if not resource.is_file() or resource.stat().st_size == 0:
+                raise ModelAssetError(
+                    f"{candidate.name}: external resource is missing or empty: {uri!r}"
+                )
+            resources.append(resource)
+
+    # Report the number of local dependencies to make asset inspection easier.
+    print(f"GLTF_DEPENDENCIES_VALID {candidate.name} resources={len(resources)}")
 
 
 def resolve_model_file(project_root, relative_path):
@@ -31,6 +117,7 @@ def resolve_model_file(project_root, relative_path):
         raise ModelAssetError("model_path resolves outside the project root") from exc
     if not candidate.is_file():
         raise ModelAssetError(f"model file does not exist: {relative_path}")
+    _validate_model_container(candidate, root)
     return candidate
 
 
