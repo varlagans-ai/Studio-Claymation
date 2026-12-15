@@ -41,6 +41,8 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 GitHub Actions runs the Python tests, Blender auto-rig smoke test, built-in prototype animation smoke test, and a rendered preview on pushes to the development branch. A full MP4 can be requested from the `Render Claymation` workflow after the production-readiness gate passes.
 
+The automated full-demo workflow uses a **fast preview render profile** (50% internal resolution and 4 EEVEE samples) and upscales the H.264 delivery file to the storyboard's target dimensions. For the default portrait sample, the encoded file is 540×960 at 24 fps, while the source frames are rendered at 270×480. This is useful for checking timing, framing, and motion, but it is not native-resolution final-quality rendering. The output includes `render_profile.json` and `video_probe.json` so the actual render and encoded video can be inspected. Set `STUDIO_RENDER_PERCENTAGE=100` and `STUDIO_RENDER_SAMPLES=16` for a higher-detail run when runner time allows.
+
 ## Optional external 3D model files
 
 A storyboard character or prop can reference a model file already stored inside the repository:
