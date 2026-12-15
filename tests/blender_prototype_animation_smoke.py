@@ -19,7 +19,7 @@ assert scene.frame_end == 192, scene.frame_end
 
 expected = {
     "Unified sculpted hoodie body": "hero breathing",
-    "Single tapered sculpted face": "hero head motion",
+    "Hero head pivot": "hero head motion",
     "Curled tabby tail": "tabby tail motion",
 }
 for name, label in expected.items():
@@ -27,6 +27,14 @@ for name, label in expected.items():
     assert obj is not None, f"Missing prototype object for {label}: {name}"
     assert obj.animation_data is not None, f"No animation data for {label}"
     assert obj.animation_data.action is not None, f"No action keys for {label}"
+
+head_pivot = bpy.data.objects.get("Hero head pivot")
+assert head_pivot is not None, "Shared head pivot is missing"
+for part_name in ("Single tapered sculpted face", "Eye white", "Unified dark clay hair cap"):
+    part = bpy.data.objects.get(part_name)
+    assert part is not None and part.parent == head_pivot, (
+        f"{part_name} must follow the animated head pivot"
+    )
 
 eyes = [obj for obj in bpy.context.scene.objects if obj.name.startswith("Cat eye")]
 assert len(eyes) == 2, f"Expected two cat eyes, got {len(eyes)}"
