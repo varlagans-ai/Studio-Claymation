@@ -2,7 +2,7 @@ name: Render Claymation
 
 on:
   push:
-    branches: [main, rebuild-organic-claymation, feat/story-engine-foundation]
+    branches: [main, rebuild-organic-claymation, feat/story-engine-foundation, feat/character-action-rig]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -26,7 +26,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -65,7 +65,7 @@ jobs:
           python3 -m studio.render_check --mode preview --timeline output/story_timeline.json --output-dir output
 
       - name: Render full story animation and encode MP4
-        if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/story-engine-foundation')
+        if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/story-engine-foundation' || github.ref == 'refs/heads/feat/character-action-rig'))
         env:
           STUDIO_PREVIEW: "0"
           STUDIO_EEVEE_SAMPLES: "16"
