@@ -950,8 +950,19 @@ if __name__=="__main__":
         aspect = scene.render.resolution_x / scene.render.resolution_y
         scene.render.resolution_y = 640
         scene.render.resolution_x = round(640 * aspect)
-        scene.render.filepath=os.path.abspath("output/preview.png")
-        scene.frame_set(min(32, scene.frame_end))
-        bpy.ops.render.render(write_still=True)
+        tools_dir = str(Path(__file__).resolve().parents[1] / "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        from storyboard_engine import load_storyboard, compile_timeline
+        storyboard_path = os.environ.get("STUDIO_STORYBOARD", "storyboard/example.json")
+        timeline = compile_timeline(load_storyboard(storyboard_path))
+        # Render one center frame from each shot so CI checks the entire edit,
+        # not only the first shot's idle pose.
+        for index, shot in enumerate(timeline["shots"], 1):
+            frame = (int(shot["start_frame"]) + int(shot["end_frame"])) // 2
+            filename = "preview.png" if index == 1 else f"shot_preview_{index:02d}.png"
+            scene.render.filepath = os.path.abspath(os.path.join("output", filename))
+            scene.frame_set(frame)
+            bpy.ops.render.render(write_still=True)
     else:
         bpy.ops.render.render(animation=True)
