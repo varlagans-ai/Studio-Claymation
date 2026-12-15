@@ -141,5 +141,33 @@ else:
 finally:
     bad_model_path.unlink(missing_ok=True)
 
+# A prop import containing only an Empty object must not be treated as
+# a usable asset: it would render nothing while the pipeline reported success.
+empty_prop_path = output / "empty_prop_smoke.blend"
+empty_prop = bpy.data.objects.new("Empty Prop", None)
+bpy.context.scene.collection.objects.link(empty_prop)
+bpy.data.libraries.write(str(empty_prop_path), {empty_prop})
+bpy.data.objects.remove(empty_prop, do_unlink=True)
+
+empty_prop_storyboard = {
+    "shots": [{
+        "characters": [],
+        "props": [{
+            "id": "empty_prop",
+            "description": "Invalid empty prop test",
+            "model_path": "output/empty_prop_smoke.blend",
+        }],
+        "actions": [],
+    }]
+}
+try:
+    import_storyboard_models(empty_prop_storyboard, ROOT)
+except RuntimeError as exc:
+    assert "imported no renderable geometry" in str(exc), str(exc)
+else:
+    raise AssertionError("A prop with no renderable geometry was incorrectly accepted")
+finally:
+    empty_prop_path.unlink(missing_ok=True)
+
 print("BLENDER_MODEL_IMPORT_SMOKE_OK", report)
 model_path.unlink(missing_ok=True)
