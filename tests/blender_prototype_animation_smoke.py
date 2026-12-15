@@ -1,0 +1,58 @@
+"""End-to-end smoke test for the built-in clay hero and tabby actions."""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+import bpy
+from blender.scene import main
+
+main()
+
+scene = bpy.context.scene
+assert scene.render.fps == 24, scene.render.fps
+assert scene.frame_start == 1, scene.frame_start
+assert scene.frame_end == 192, scene.frame_end
+
+expected = {
+    "Unified sculpted hoodie body": "hero breathing",
+    "Single tapered sculpted face": "hero head motion",
+    "Curled tabby tail": "tabby tail motion",
+}
+for name, label in expected.items():
+    obj = bpy.data.objects.get(name)
+    assert obj is not None, f"Missing prototype object for {label}: {name}"
+    assert obj.animation_data is not None, f"No animation data for {label}"
+    assert obj.animation_data.action is not None, f"No action keys for {label}"
+
+eyes = [obj for obj in bpy.context.scene.objects if obj.name.startswith("Cat eye")]
+assert len(eyes) == 2, f"Expected two cat eyes, got {len(eyes)}"
+assert all(eye.animation_data and eye.animation_data.action for eye in eyes), (
+    "Cat blink keys were not generated for both eyes"
+)
+
+report_path = ROOT / "output" / "animation_clip_report.json"
+report = json.loads(report_path.read_text(encoding="utf-8"))
+assert len(report) == 6, report
+clips = {(item["character_id"], item["clip"]) for item in report}
+assert ("clay_hero", "idle_breathe") in clips, clips
+assert ("clay_hero", "look_to_cat") in clips, clips
+assert ("clay_hero", "head_nod") in clips, clips
+assert ("orange_tabby", "cat_idle") in clips, clips
+assert ("orange_tabby", "cat_tail_sway") in clips, clips
+assert ("orange_tabby", "cat_blink") in clips, clips
+
+model_report = json.loads(
+    (ROOT / "output" / "model_import_report.json").read_text(encoding="utf-8")
+)
+assert {item["prototype"] for item in model_report} == {"hero", "orange_tabby"}, model_report
+
+print("BLENDER_PROTOTYPE_ANIMATION_SMOKE_OK", {
+    "frames": scene.frame_end,
+    "fps": scene.render.fps,
+    "prototype_actions": len(report),
+    "cat_eyes": len(eyes),
+})
