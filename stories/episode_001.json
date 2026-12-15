@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "project": {
+    "id": "cerita-kampung-mini",
+    "title": "Cerita Kampung Mini",
+    "format": "claymation",
+    "aspect_ratio": "9:16",
+    "fps": 24
+  },
+  "episode": {
+    "id": "episode-001",
+    "title": "Suara dari Kebun",
+    "logline": "Tiga sahabat menelusuri suara misterius di kebun, menemukan Kiko yang tersesat, lalu membantunya bertemu kembali dengan ibunya.",
+    "theme": "kerja sama dan kepedulian"
+  },
+  "characters": [
+    {
+      "id": "raka",
+      "name": "Raka",
+      "visual_profile": "Pria muda claymation, rambut gelap tebal ikal, hoodie hitam; pertahankan bentuk wajah, rambut, dan pakaian di semua adegan.",
+      "personality": [
+        "penasaran",
+        "berani",
+        "peduli"
+      ],
+      "voice_profile": "suara pria muda, hangat"
+    },
+    {
+      "id": "mimi",
+      "name": "Mimi",
+      "visual_profile": "Kucing oren gembul dengan belang tabby, pipi bulat dan mata ekspresif; pola belang harus konsisten.",
+      "personality": [
+        "lincah",
+        "penasaran"
+      ],
+      "voice_profile": "meongan kucing ekspresif"
+    },
+    {
+      "id": "sari",
+      "name": "Sari",
+      "visual_profile": "Gadis muda claymation berambut hitam sebahu, memakai overall biru dan kaus krem; identitas visual konsisten.",
+      "personality": [
+        "teliti",
+        "tenang",
+        "solutif"
+      ],
+      "voice_profile": "suara perempuan muda, lembut dan jelas"
+    },
+    {
+      "id": "kiko",
+      "name": "Kiko",
+      "visual_profile": "Anak kucing kecil berwarna abu-abu muda dengan perut putih, mata bulat ekspresif, dan belang abu-abu gelap; bentuk anak kucing konsisten.",
+      "personality": [
+        "pemalu",
+        "lembut",
+        "butuh pertolongan"
+      ],
+      "voice_profile": "meongan anak kucing yang kecil dan lembut"
+    },
+    {
+      "id": "induk",
+      "name": "Induk",
+      "visual_profile": "Kucing dewasa berbulu abu-abu sedang dengan belang tabby gelap, dada putih, mata lembut; ukuran tubuh lebih besar daripada Kiko.",
+      "personality": [
+        "penyayang",
+        "waspada",
+        "lembut"
+      ],
+      "voice_profile": "meongan kucing dewasa yang lembut"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "scene-001",
+      "location": "halaman rumah dan pintu kebun",
+      "summary": "Raka dan Sari mendengar suara kecil dari balik pagar kebun. Mimi mendekat lebih dulu.",
+      "shots": [
+        {
+          "id": "shot-001",
+          "duration_frames": 96,
+          "camera": "medium wide, eye-level, slow push-in",
+          "characters": [
+            "raka",
+            "sari",
+            "mimi"
+          ],
+          "action": "Ketiganya berhenti saat mendengar suara dari kebun; Mimi mengangkat telinga dan menoleh ke pagar.",
+          "dialogue": [
+            {
+              "speaker_id": "raka",
+              "text": "Kalian dengar suara itu? Sepertinya dari kebun."
+            },
+            {
+              "speaker_id": "sari",
+              "text": "Iya. Kita periksa bersama-sama, ya."
+            }
+          ]
+        },
+        {
+          "id": "shot-002",
+          "duration_frames": 72,
+          "camera": "close-up on Mimi, slight tilt toward the gate",
+          "characters": [
+            "mimi"
+          ],
+          "action": "Mimi berjalan pelan ke pagar, berhenti, lalu mengeong sambil melihat celah pagar.",
+          "dialogue": [
+            {
+              "speaker_id": "mimi",
+              "text": "Meong!"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scene-002",
+      "location": "sudut kebun dengan semak dan pot bunga dekat gerbang",
+      "summary": "Mereka menemukan Kiko yang ketakutan, menenangkannya, lalu membantu Kiko bertemu kembali dengan ibunya.",
+      "shots": [
+        {
+          "id": "shot-003",
+          "duration_frames": 120,
+          "camera": "over-the-shoulder from behind Raka, reveal the flower pot",
+          "characters": [
+            "raka",
+            "sari",
+            "mimi",
+            "kiko"
+          ],
+          "action": "Raka menyingkap daun dengan hati-hati. Sari berjongkok. Mimi mendekati Kiko, anak kucing kecil yang mengintip dari balik pot, lalu Kiko keluar perlahan.",
+          "dialogue": [
+            {
+              "speaker_id": "kiko",
+              "text": "Miaw... aku tersesat."
+            },
+            {
+              "speaker_id": "sari",
+              "text": "Kasihan, ternyata ada anak kucing yang tersesat. Namamu Kiko?"
+            },
+            {
+              "speaker_id": "raka",
+              "text": "Tenang, kecil. Kami akan membantumu."
+            }
+          ]
+        },
+        {
+          "id": "shot-004",
+          "duration_frames": 96,
+          "camera": "medium wide two-shot, gentle push-in",
+          "characters": [
+            "kiko",
+            "induk",
+            "mimi"
+          ],
+          "action": "Kiko berlari kecil keluar dari balik semak dan menghampiri Induk. Induk merendahkan kepala untuk menyentuh dahi Kiko. Mimi duduk dengan tenang di samping mereka.",
+          "dialogue": [
+            {
+              "speaker_id": "kiko",
+              "text": "Ibu! Aku di sini!"
+            },
+            {
+              "speaker_id": "induk",
+              "text": "Kiko, Ibu mencarimu ke mana-mana."
+            },
+            {
+              "speaker_id": "mimi",
+              "text": "Meong. Syukurlah kalian bertemu lagi."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

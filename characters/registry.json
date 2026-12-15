@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "characters": [
+    {
+      "id": "raka",
+      "name": "Raka",
+      "visual_profile": "Pria muda claymation, rambut gelap tebal ikal, hoodie hitam; pertahankan bentuk wajah, rambut, dan pakaian di semua adegan."
+    },
+    {
+      "id": "mimi",
+      "name": "Mimi",
+      "visual_profile": "Kucing oren gembul dengan belang tabby, pipi bulat dan mata ekspresif; pola belang harus konsisten."
+    },
+    {
+      "id": "sari",
+      "name": "Sari",
+      "visual_profile": "Gadis muda claymation berambut hitam sebahu, memakai overall biru dan kaus krem; identitas visual konsisten."
+    },
+    {
+      "id": "kiko",
+      "name": "Kiko",
+      "visual_profile": "Anak kucing kecil berwarna abu-abu muda dengan perut putih, mata bulat ekspresif, dan belang abu-abu gelap; bentuk anak kucing konsisten."
+    },
+    {
+      "id": "induk",
+      "name": "Induk",
+      "visual_profile": "Kucing dewasa berbulu abu-abu sedang dengan belang tabby gelap, dada putih, mata lembut; ukuran tubuh lebih besar daripada Kiko."
+    }
+  ]
+}
