@@ -766,7 +766,7 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
                 if clip == "idle_breathe" and body:
                     _key_object_axis(body, "location", 2, frames, [0, .012, .020, .012, 0])
                 elif clip == "look_to_cat" and head:
-                    target_yaw = .075
+                    target_yaw = .28
                     _key_object_axis(
                         head, "rotation_euler", 2, frames,
                         [current_yaw, current_yaw + (target_yaw-current_yaw)*.45,
@@ -780,7 +780,7 @@ def apply_storyboard_prototype_clips(storyboard, timeline):
                         head, "rotation_euler", 2, frames,
                         [current_yaw] * len(frames)
                     )
-                    _key_object_axis(head, "rotation_euler", 0, frames, [0, .055, -.020, .025, 0])
+                    _key_object_axis(head, "rotation_euler", 0, frames, [0, .12, -.10, .06, 0])
                 else:
                     raise RuntimeError(
                         f"Unsupported hero animation {clip!r} in shot {shot_index}."
