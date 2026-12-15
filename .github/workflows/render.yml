@@ -68,7 +68,7 @@ jobs:
           mkdir -p output
           blender --background --factory-startup --python blender/scene.py
           test -s output/preview.png
-          python3 -c "import json; p=json.load(open('output/render_profile.json')); assert p['purpose']=='per_shot_preview', p; assert p['output_width']==360 and p['output_height']==640, p; print('PREVIEW_PROFILE_VALIDATED', p)"
+          python3 -c "import json; p=json.load(open('output/render_profile.json')); assert p['purpose']=='per_shot_preview', p; assert p['output_width']==360 and p['output_height']==640, p; assert p['frame_count']==SHOT_COUNT and p['storyboard_frame_count']==192, p; assert len(p['rendered_frame_numbers'])==SHOT_COUNT, p; print('PREVIEW_PROFILE_VALIDATED', p)"
           SHOT_COUNT=$(python3 -c "import json; print(len(json.load(open('${STUDIO_STORYBOARD:-storyboard/example.json}'))['shots']))")
           for ((index=2; index<=SHOT_COUNT; index++)); do
             printf -v shot_file "output/shot_preview_%02d.png" "$index"
