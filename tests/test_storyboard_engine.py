@@ -328,7 +328,11 @@ class ModelAssetPipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             obj = Path(root) / "broken.obj"
             obj.write_text(
-                "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 4\\n",
+                """v 0 0 0
+v 1 0 0
+v 0 1 0
+f 1 2 4
+""",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ModelAssetError, "references outside"):
@@ -338,7 +342,11 @@ class ModelAssetPipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             obj = Path(root) / "broken.obj"
             obj.write_text(
-                "v 0 0 0\\nv 1 0 0\\nv nan 1 0\\nf 1 2 3\\n",
+                """v 0 0 0
+v 1 0 0
+v nan 1 0
+f 1 2 3
+""",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ModelAssetError, "must be finite"):
