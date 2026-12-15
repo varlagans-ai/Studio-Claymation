@@ -1,0 +1,38 @@
+{
+  "project": "studio-claymation",
+  "format": "vertical_9_16",
+  "fps": 24,
+  "style": "cinematic_claymation",
+  "characters": [
+    {
+      "id": "hero",
+      "asset": "human_male",
+      "description": "young man, black hoodie, thick dark curly hair"
+    }
+  ],
+  "shots": [
+    {
+      "id": "shot_01",
+      "duration_seconds": 4,
+      "location": "cozy_miniature_living_room",
+      "camera": {
+        "shot": "medium",
+        "movement": "slow_push_in"
+      },
+      "action": [
+        {
+          "character": "hero",
+          "animation": "idle",
+          "note": "looks toward the camera and smiles"
+        }
+      ],
+      "dialogue": [],
+      "sound": {
+        "ambience": "warm_room_tone",
+        "effects": [
+          "soft_room_ambience"
+        ]
+      }
+    }
+  ]
+}

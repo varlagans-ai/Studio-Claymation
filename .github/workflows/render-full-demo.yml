@@ -1,0 +1,69 @@
+name: Full Claymation Demo Render
+
+on:
+  push:
+    branches: [integrate/blender-ai-character-pipeline]
+    paths:
+      - .github/workflows/render-full-demo.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render-full-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Python storyboard and production gate
+        run: |
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+          python3 tools/validate_production_readiness.py storyboard/example.json
+          python3 tools/validate_storyboard.py storyboards/storyboard.example.json
+          python3 tools/validate_storyboard.py storyboards/storyboard.example.json
+
+      - name: Install Blender and FFmpeg
+        run: bash tools/install_ci_dependencies.sh
+
+      - name: Validate Blender model import, auto-rig, and prototype animation
+        env:
+          STUDIO_STORYBOARD: tests/fixtures/prototype_animation_storyboard.json
+        run: |
+          mkdir -p output
+          blender --background --factory-startup --python tests/blender_model_import_smoke.py
+          blender --background --factory-startup --python tests/blender_auto_rig_smoke.py
+          blender --background --factory-startup --python tests/blender_prototype_animation_smoke.py
+
+      - name: Render complete storyboard frame sequence
+        env:
+          STUDIO_PREVIEW: "0"
+          STUDIO_RENDER_PERCENTAGE: "50"
+          STUDIO_RENDER_SAMPLES: "4"
+        run: |
+          set -euo pipefail
+          rm -f output/frame_*.png output/studio_claymation.mp4
+          blender --background --factory-startup --python blender/scene.py
+          python3 -c "import json; p=json.load(open('output/render_profile.json')); assert p['purpose']=='full_frame_sequence', p; assert p['render_percentage']==50 and p['eevee_samples']==4, p; print('FULL_RENDER_PROFILE_VALIDATED', p)"
+          read FPS EXPECTED_FRAMES WIDTH HEIGHT <<< "$(python3 -c "import json; from tools.storyboard_engine import load_storyboard, compile_timeline, blender_resolution; d=load_storyboard('storyboard/example.json'); t=compile_timeline(d); w,h=blender_resolution(t['aspect_ratio'], long_edge=960); print(t['fps'], t['frame_end'], w, h)")"
+          ACTUAL_FRAMES=$(find output -maxdepth 1 -type f -name 'frame_*.png' | wc -l)
+          test "$ACTUAL_FRAMES" -eq "$EXPECTED_FRAMES"
+          ffmpeg -y -framerate "$FPS" -i output/frame_%04d.png -vf "scale=$WIDTH:$HEIGHT:flags=lanczos" -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -movflags +faststart output/studio_claymation.mp4
+          test -s output/studio_claymation.mp4
+          ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=codec_name,width,height,avg_frame_rate,nb_read_frames -of json output/studio_claymation.mp4 > output/video_probe.json
+          python3 -c "import json; from fractions import Fraction; d=json.load(open('output/video_probe.json'))['streams'][0]; expected=int('$EXPECTED_FRAMES'); actual=int(d['nb_read_frames']); assert actual==expected, f'Expected {expected} frames, got {actual}'; assert d['codec_name']=='h264', d; assert int(d['width'])==int('$WIDTH') and int(d['height'])==int('$HEIGHT'), f'Wrong dimensions: {d}'; assert Fraction(d['avg_frame_rate'])==Fraction(int('$FPS'),1), f'Wrong frame rate: {d}'; print('VIDEO_VALIDATED', d)"
+
+      - name: Upload full MP4 and animation reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-claymation-full-demo
+          path: |
+            output/studio_claymation.mp4
+            output/video_probe.json
+            output/render_profile.json
+            output/animation_clip_report.json
+            output/model_import_report.json
+            output/asset_manifest.json
+          if-no-files-found: error
+          retention-days: 14
