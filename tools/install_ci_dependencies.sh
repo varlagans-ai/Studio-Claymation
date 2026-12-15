@@ -8,7 +8,7 @@ set -euo pipefail
 for source in /etc/apt/sources.list /etc/apt/sources.list.d/*; do
     [[ -f "$source" ]] || continue
     if grep -q "packages.microsoft.com" "$source"; then
-        sudo mv "$source" "\${source}.disabled"
+        sudo mv "$source" "$source.disabled"
         echo "Disabled blocked third-party apt source: $source"
     fi
 done
