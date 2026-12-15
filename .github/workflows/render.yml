@@ -30,8 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate episode story manifest
-        run: python3 studio/story.py stories/episode_001.json
+      - name: Validate episode story and canonical character designs
+        run: python3 studio/story.py stories/episode_001.json --character-library characters/registry.json
 
       - name: Run story engine and render integrity tests
         run: python3 -m unittest discover -s tests -v
@@ -52,12 +52,14 @@ jobs:
       - name: Build Blender scene and validate story bindings
         env:
           STUDIO_VALIDATE_ONLY: "1"
+          STUDIO_EEVEE_SAMPLES: "16"
         run: blender --background --factory-startup --python blender/story_scene.py
 
       - name: Render one preview for every story shot
         if: github.event_name == 'push' || inputs.mode == 'preview'
         env:
           STUDIO_PREVIEW: "1"
+          STUDIO_EEVEE_SAMPLES: "16"
         run: |
           blender --background --factory-startup --python blender/story_scene.py
           python3 -m studio.render_check --mode preview --timeline output/story_timeline.json --output-dir output
@@ -66,6 +68,7 @@ jobs:
         if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/story-engine-foundation')
         env:
           STUDIO_PREVIEW: "0"
+          STUDIO_EEVEE_SAMPLES: "16"
         run: |
           blender --background --factory-startup --python blender/story_scene.py
           FPS="$(python3 -c 'import json; print(json.load(open("output/story_timeline.json", encoding="utf-8"))["fps"])')"

@@ -25,6 +25,15 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual([c["id"] for c in first["characters"]], ["raka", "sari", "mimi"])
         self.assertEqual(first["dialogue"][0]["speaker_id"], "raka")
 
+    def test_reveal_shot_adds_the_found_kitten(self):
+        timeline = compile_timeline(SAMPLE)
+        reveal = timeline["scenes"][1]["shots"][0]
+        self.assertEqual(
+            [character["id"] for character in reveal["characters"]],
+            ["raka", "sari", "mimi", "kiko"],
+        )
+        self.assertEqual(reveal["dialogue"][0]["speaker_id"], "kiko")
+
     def test_invalid_manifest_cannot_be_compiled(self):
         story = copy.deepcopy(SAMPLE)
         story["scenes"][0]["shots"][0]["duration_frames"] = 0

@@ -1,32 +1,114 @@
-"""Validate Blender image sequences and the MP4 produced from a story timeline."""
+"""Validate Blender PNG outputs and the MP4 produced from a story timeline."""
 from __future__ import annotations
 
 import argparse
 import json
 import re
+import struct
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 from typing import Any
 
 
 FRAME_PATTERN = re.compile(r"^frame_(\d+)\.png$")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+PNG_BIT_DEPTHS = {
+    0: {1, 2, 4, 8, 16},
+    2: {8, 16},
+    3: {1, 2, 4, 8},
+    4: {8, 16},
+    6: {8, 16},
+}
 
 
 def png_dimensions(path: Path) -> tuple[int, int]:
+    """Validate PNG chunk CRCs and decompressed pixel payload, then return dimensions."""
     with path.open("rb") as stream:
-        header = stream.read(24)
-    if len(header) != 24 or header[:8] != PNG_SIGNATURE or header[12:16] != b"IHDR":
-        raise ValueError(f"{path}: invalid or truncated PNG header")
-    width = int.from_bytes(header[16:20], "big")
-    height = int.from_bytes(header[20:24], "big")
-    if width <= 0 or height <= 0:
-        raise ValueError(f"{path}: invalid PNG dimensions {width}x{height}")
+        if stream.read(8) != PNG_SIGNATURE:
+            raise ValueError(f"{path}: invalid PNG signature")
+
+        width = height = bit_depth = color_type = interlace = None
+        seen_ihdr = False
+        seen_idat = False
+        seen_iend = False
+        compressed = bytearray()
+
+        while not seen_iend:
+            length_bytes = stream.read(4)
+            if len(length_bytes) != 4:
+                raise ValueError(f"{path}: truncated PNG chunk length")
+            length = struct.unpack(">I", length_bytes)[0]
+            chunk_type = stream.read(4)
+            if len(chunk_type) != 4:
+                raise ValueError(f"{path}: truncated PNG chunk type")
+            data = stream.read(length)
+            crc_bytes = stream.read(4)
+            if len(data) != length or len(crc_bytes) != 4:
+                raise ValueError(f"{path}: truncated {chunk_type!r} chunk")
+            expected_crc = struct.unpack(">I", crc_bytes)[0]
+            actual_crc = zlib.crc32(chunk_type + data) & 0xFFFFFFFF
+            if actual_crc != expected_crc:
+                raise ValueError(f"{path}: CRC mismatch in {chunk_type.decode('ascii', 'replace')}")
+
+            if not seen_ihdr and chunk_type != b"IHDR":
+                raise ValueError(f"{path}: IHDR must be the first PNG chunk")
+
+            if chunk_type == b"IHDR":
+                if seen_ihdr or length != 13:
+                    raise ValueError(f"{path}: invalid or duplicate IHDR chunk")
+                width, height, bit_depth, color_type, compression, filter_method, interlace = struct.unpack(
+                    ">IIBBBBB", data
+                )
+                if width <= 0 or height <= 0:
+                    raise ValueError(f"{path}: invalid PNG dimensions {width}x{height}")
+                if color_type not in PNG_CHANNELS or bit_depth not in PNG_BIT_DEPTHS[color_type]:
+                    raise ValueError(f"{path}: unsupported PNG color type / bit depth")
+                if compression != 0 or filter_method != 0 or interlace != 0:
+                    raise ValueError(f"{path}: unsupported PNG compression, filter, or interlacing")
+                seen_ihdr = True
+            elif chunk_type == b"IDAT":
+                if not seen_ihdr or seen_iend:
+                    raise ValueError(f"{path}: IDAT chunk is out of order")
+                seen_idat = True
+                compressed.extend(data)
+            elif chunk_type == b"IEND":
+                if length != 0 or not seen_idat:
+                    raise ValueError(f"{path}: invalid IEND or missing image data")
+                seen_iend = True
+
+        if stream.read(1):
+            raise ValueError(f"{path}: trailing data after IEND")
+
+    try:
+        decompressor = zlib.decompressobj()
+        pixels = decompressor.decompress(bytes(compressed)) + decompressor.flush()
+    except zlib.error as exc:
+        raise ValueError(f"{path}: invalid compressed image data: {exc}") from exc
+    if not decompressor.eof or decompressor.unused_data:
+        raise ValueError(f"{path}: incomplete or trailing compressed image data")
+
+    channels = PNG_CHANNELS[color_type]
+    row_bytes = (width * channels * bit_depth + 7) // 8
+    expected_bytes = (row_bytes + 1) * height
+    if len(pixels) != expected_bytes:
+        raise ValueError(
+            f"{path}: decompressed pixel payload has {len(pixels)} bytes; expected {expected_bytes}"
+        )
+    for row in range(height):
+        filter_byte = pixels[row * (row_bytes + 1)]
+        if filter_byte > 4:
+            raise ValueError(f"{path}: invalid PNG row filter {filter_byte} at row {row}")
     return width, height
 
 
-def validate_frame_sequence(output_dir: Path, expected_frames: int) -> list[Path]:
+def validate_frame_sequence(
+    output_dir: Path,
+    expected_frames: int,
+    expected_dimensions: tuple[int, int] = (540, 960),
+) -> list[Path]:
     if expected_frames <= 0:
         raise ValueError("expected frame count must be positive")
     found: dict[int, Path] = {}
@@ -34,6 +116,8 @@ def validate_frame_sequence(output_dir: Path, expected_frames: int) -> list[Path
         match = FRAME_PATTERN.match(path.name)
         if not match:
             continue
+        if not path.is_file():
+            raise ValueError(f"frame path is not a file: {path}")
         number = int(match.group(1))
         if number in found:
             raise ValueError(f"duplicate frame number {number}")
@@ -50,9 +134,13 @@ def validate_frame_sequence(output_dir: Path, expected_frames: int) -> list[Path
             details.append("unexpected frames: " + ", ".join(map(str, extra[:20])))
         raise ValueError("; ".join(details))
     paths = [found[number] for number in range(1, expected_frames + 1)]
-    dimensions = {png_dimensions(path) for path in paths}
-    if len(dimensions) != 1:
-        raise ValueError(f"frame dimensions are inconsistent: {sorted(dimensions)}")
+    for path in paths:
+        dimensions = png_dimensions(path)
+        if dimensions != expected_dimensions:
+            raise ValueError(
+                f"{path}: dimensions are {dimensions[0]}x{dimensions[1]}; "
+                f"expected {expected_dimensions[0]}x{expected_dimensions[1]}"
+            )
     return paths
 
 
@@ -67,7 +155,11 @@ def validate_previews(output_dir: Path, timeline: dict[str, Any]) -> list[Path]:
         raise ValueError("missing preview images: " + ", ".join(missing))
     paths = [output_dir / name for name in expected]
     for path in paths:
-        png_dimensions(path)
+        dimensions = png_dimensions(path)
+        if dimensions != (360, 640):
+            raise ValueError(
+                f"{path}: preview dimensions are {dimensions[0]}x{dimensions[1]}; expected 360x640"
+            )
     return paths
 
 
@@ -88,28 +180,37 @@ def validate_video(video: Path, timeline: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("ffprobe is required to validate the rendered MP4") from exc
     except subprocess.CalledProcessError as exc:
         raise ValueError("ffprobe failed: " + exc.stderr.strip()) from exc
-    payload = json.loads(result.stdout)
-    streams = payload.get("streams") or []
-    if not streams:
-        raise ValueError("MP4 contains no video stream")
-    stream = streams[0]
-    fps_num, fps_den = map(int, stream["r_frame_rate"].split("/"))
-    actual_fps = fps_num / fps_den
-    if int(stream.get("width", 0)) != 540 or int(stream.get("height", 0)) != 960:
-        raise ValueError(f"unexpected video dimensions: {stream.get('width')}x{stream.get('height')}")
-    if abs(actual_fps - timeline["fps"]) > 0.001:
-        raise ValueError(f"video FPS {actual_fps} does not match timeline FPS {timeline['fps']}")
-    actual_frames = int(stream.get("nb_read_frames") or stream.get("nb_frames") or 0)
-    if actual_frames != timeline["total_frames"]:
-        raise ValueError(
-            f"video contains {actual_frames} frames; expected {timeline['total_frames']}"
-        )
-    expected_duration = timeline["total_frames"] / timeline["fps"]
-    actual_duration = float(stream.get("duration") or 0)
-    if actual_duration and abs(actual_duration - expected_duration) > (1.0 / timeline["fps"]):
-        raise ValueError(
-            f"video duration {actual_duration:.3f}s does not match expected {expected_duration:.3f}s"
-        )
+    try:
+        payload = json.loads(result.stdout)
+        streams = payload.get("streams") or []
+        if not streams:
+            raise ValueError("MP4 contains no video stream")
+        stream = streams[0]
+        fps_num, fps_den = map(int, stream["r_frame_rate"].split("/"))
+        if fps_den <= 0:
+            raise ValueError("MP4 has an invalid frame rate")
+        actual_fps = fps_num / fps_den
+        if stream.get("codec_name") != "h264":
+            raise ValueError(f"unexpected video codec: {stream.get('codec_name')}")
+        if int(stream.get("width", 0)) != 540 or int(stream.get("height", 0)) != 960:
+            raise ValueError(f"unexpected video dimensions: {stream.get('width')}x{stream.get('height')}")
+        if abs(actual_fps - timeline["fps"]) > 0.001:
+            raise ValueError(f"video FPS {actual_fps} does not match timeline FPS {timeline['fps']}")
+        actual_frames = int(stream.get("nb_read_frames") or stream.get("nb_frames") or 0)
+        if actual_frames != timeline["total_frames"]:
+            raise ValueError(
+                f"video contains {actual_frames} frames; expected {timeline['total_frames']}"
+            )
+        expected_duration = timeline["total_frames"] / timeline["fps"]
+        actual_duration = float(stream.get("duration") or 0)
+        if actual_duration and abs(actual_duration - expected_duration) > (1.0 / timeline["fps"]):
+            raise ValueError(
+                f"video duration {actual_duration:.3f}s does not match expected {expected_duration:.3f}s"
+            )
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
+        if isinstance(exc, ValueError):
+            raise
+        raise ValueError(f"ffprobe returned invalid video metadata: {exc}") from exc
     return {
         "codec": stream.get("codec_name"),
         "width": stream["width"],

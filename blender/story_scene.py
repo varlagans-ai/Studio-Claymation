@@ -378,7 +378,7 @@ def make_scene_props(location, scene_id, start, end, materials):
 
 def active_character_positions(active_ids, actor_records):
     count = len(active_ids)
-    spacing = 0.72
+    spacing = 1.10
     return {
         cid: (index - (count - 1) / 2) * spacing
         for index, cid in enumerate(active_ids)
@@ -481,6 +481,8 @@ def build_scene(timeline):
     scene.render.resolution_x = 540
     scene.render.resolution_y = 960
     scene.render.resolution_percentage = 100
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = int(os.environ.get("STUDIO_EEVEE_SAMPLES", "16"))
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.film_transparent = False
@@ -599,7 +601,7 @@ def build_scene(timeline):
                 if close_up:
                     focus_id = speaker
             focus_x = positions.get(focus_id, 0.0)
-            spacing = .72
+            spacing = 1.10
             group_width = max(1.8, (len(active_ids) - 1) * spacing + 1.55)
             wide_scale = max(5.5, group_width / CAMERA_ASPECT + .12)
             target_z = 1.35

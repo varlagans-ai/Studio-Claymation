@@ -1,8 +1,4 @@
-"""Validate Studio Claymation episode manifests without third-party dependencies.
-
-The manifest is the source of truth for story structure. Character IDs are stable
-across scenes and shots; any number of characters and scenes may be declared.
-"""
+"""Validate Studio Claymation episode manifests and reusable character identities."""
 from __future__ import annotations
 
 import argparse
@@ -28,14 +24,21 @@ def validate_story(story: Any) -> list[str]:
     project = story.get("project")
     if not isinstance(project, dict):
         errors.append("project: expected an object")
-    elif not _is_nonempty_string(project.get("title")):
-        errors.append("project.title: expected a non-empty string")
+    else:
+        for field in ("id", "title", "format"):
+            if not _is_nonempty_string(project.get(field)):
+                errors.append(f"project.{field}: expected a non-empty string")
+        if project.get("aspect_ratio") != "9:16":
+            errors.append("project.aspect_ratio: this renderer currently requires 9:16")
+        fps = project.get("fps", 24)
+        if isinstance(fps, bool) or not isinstance(fps, int) or fps <= 0:
+            errors.append("project.fps: expected a positive integer")
 
     episode = story.get("episode")
     if not isinstance(episode, dict):
         errors.append("episode: expected an object")
     else:
-        for field in ("id", "title"):
+        for field in ("id", "title", "logline", "theme"):
             if not _is_nonempty_string(episode.get(field)):
                 errors.append(f"episode.{field}: expected a non-empty string")
 
@@ -59,6 +62,15 @@ def validate_story(story: Any) -> list[str]:
         for field in ("name", "visual_profile"):
             if not _is_nonempty_string(character.get(field)):
                 errors.append(f"{prefix}.{field}: expected a non-empty string")
+        personality = character.get("personality")
+        if personality is not None and (
+            not isinstance(personality, list)
+            or any(not _is_nonempty_string(item) for item in personality)
+        ):
+            errors.append(f"{prefix}.personality: expected an array of non-empty strings")
+        voice_profile = character.get("voice_profile")
+        if voice_profile is not None and not _is_nonempty_string(voice_profile):
+            errors.append(f"{prefix}.voice_profile: expected a non-empty string")
 
     scenes = story.get("scenes")
     if not isinstance(scenes, list) or not scenes:
@@ -114,10 +126,13 @@ def validate_story(story: Any) -> list[str]:
             for cid in participants:
                 if not _is_nonempty_string(cid):
                     errors.append(f"{qp}.characters: ids must be non-empty strings")
-                elif cid not in character_ids:
+                    continue
+                if cid not in character_ids:
                     errors.append(f"{qp}.characters: unknown character id {cid!r}")
-                elif cid in participant_ids:
+                    continue
+                if cid in participant_ids:
                     errors.append(f"{qp}.characters: duplicate participant {cid!r}")
+                    continue
                 participant_ids.add(cid)
 
             dialogue = shot.get("dialogue", [])
@@ -140,9 +155,65 @@ def validate_story(story: Any) -> list[str]:
     return errors
 
 
+def validate_character_library(story: Any, library: Any) -> list[str]:
+    """Ensure each episode character matches its canonical reusable design entry."""
+    errors: list[str] = []
+    if not isinstance(library, dict):
+        return ["character_library: expected a JSON object"]
+    if type(library.get("schema_version")) is not int or library.get("schema_version") != 1:
+        errors.append("character_library.schema_version: expected integer 1")
+
+    entries = library.get("characters")
+    if not isinstance(entries, list) or not entries:
+        return errors + ["character_library.characters: expected a non-empty array"]
+
+    canonical: dict[str, dict[str, Any]] = {}
+    for index, entry in enumerate(entries):
+        prefix = f"character_library.characters[{index}]"
+        if not isinstance(entry, dict):
+            errors.append(f"{prefix}: expected an object")
+            continue
+        cid = entry.get("id")
+        if not _is_nonempty_string(cid):
+            errors.append(f"{prefix}.id: expected a non-empty string")
+            continue
+        if cid in canonical:
+            errors.append(f"{prefix}.id: duplicate character id {cid!r}")
+            continue
+        canonical[cid] = entry
+        for field in ("name", "visual_profile"):
+            if not _is_nonempty_string(entry.get(field)):
+                errors.append(f"{prefix}.{field}: expected a non-empty string")
+
+    if not isinstance(story, dict) or not isinstance(story.get("characters"), list):
+        return errors + ["story.characters: expected an array before library matching"]
+
+    for index, character in enumerate(story["characters"]):
+        if not isinstance(character, dict):
+            continue
+        cid = character.get("id")
+        if not _is_nonempty_string(cid):
+            continue
+        canonical_entry = canonical.get(cid)
+        if canonical_entry is None:
+            errors.append(f"characters[{index}].id: {cid!r} is missing from the reusable character library")
+            continue
+        for field in ("name", "visual_profile"):
+            if character.get(field) != canonical_entry.get(field):
+                errors.append(
+                    f"characters[{index}].{field}: does not match canonical character {cid!r}"
+                )
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate a Studio Claymation episode manifest")
     parser.add_argument("manifest", type=Path, help="Path to episode JSON")
+    parser.add_argument(
+        "--character-library",
+        type=Path,
+        help="Optional canonical reusable character registry JSON",
+    )
     args = parser.parse_args(argv)
     try:
         story = json.loads(args.manifest.read_text(encoding="utf-8"))
@@ -154,6 +225,21 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     errors = validate_story(story)
+    if args.character_library:
+        try:
+            library = json.loads(args.character_library.read_text(encoding="utf-8"))
+        except OSError as exc:
+            print(f"ERROR: cannot read {args.character_library}: {exc}", file=sys.stderr)
+            return 2
+        except json.JSONDecodeError as exc:
+            print(
+                f"ERROR: invalid character library JSON at line {exc.lineno}, "
+                f"column {exc.colno}: {exc.msg}",
+                file=sys.stderr,
+            )
+            return 2
+        errors.extend(validate_character_library(story, library))
+
     if errors:
         print(f"INVALID: {len(errors)} issue(s) in {args.manifest}")
         for error in errors:
