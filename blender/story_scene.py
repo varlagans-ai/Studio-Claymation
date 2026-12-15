@@ -436,8 +436,12 @@ def validate_built_scene(scene, timeline, actors, subtitles):
         for story_scene in timeline["scenes"]
         for shot in story_scene["shots"]
     )
-    if len(subtitles) != expected_dialogue:
-        raise RuntimeError("Dialogue overlay count does not match story dialogue count")
+    actual_dialogue = sum(len(lines) for lines in subtitles.values())
+    if actual_dialogue != expected_dialogue:
+        raise RuntimeError(
+            "Dialogue overlay count mismatch: Blender has %s, story has %s"
+            % (actual_dialogue, expected_dialogue)
+        )
 
     for story_scene in timeline["scenes"]:
         for shot in story_scene["shots"]:
