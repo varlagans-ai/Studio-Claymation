@@ -27,12 +27,12 @@ def main():
 
     if not isinstance(data, dict):
         fail("Storyboard root must be an object")
-    if data.get("format") not in SUPPORTED_FORMATS:
+    storyboard_format = data.get("format")
+    if not isinstance(storyboard_format, str) or storyboard_format not in SUPPORTED_FORMATS:
         fail("Unsupported or missing storyboard format")
 
-    try:
-        fps = int(data.get("fps", 24))
-    except (TypeError, ValueError):
+    fps = data.get("fps", 24)
+    if isinstance(fps, bool) or not isinstance(fps, int):
         fail("fps must be an integer")
     if fps < 1 or fps > 60:
         fail("fps must be between 1 and 60")
@@ -58,24 +58,32 @@ def main():
         if not isinstance(shot, dict):
             fail(f"Shot {index} must be an object")
         sid = shot.get("id")
-        if not isinstance(sid, str) or not sid.strip() or sid in shot_ids:
-            fail("Shot IDs must be present, non-empty, and unique")
+        if not isinstance(sid, str) or not sid.strip():
+            fail("Shot IDs must be present and non-empty")
+        if sid in shot_ids:
+            fail("Shot IDs must be unique")
         shot_ids.add(sid)
 
-        try:
-            duration = float(shot.get("duration_seconds", 0))
-        except (TypeError, ValueError):
+        raw_duration = shot.get("duration_seconds", 0)
+        if isinstance(raw_duration, bool) or not isinstance(raw_duration, (int, float)):
             fail(f"{sid}: duration_seconds must be numeric")
+        duration = float(raw_duration)
         if not math.isfinite(duration) or duration <= 0 or duration > 300:
             fail(f"{sid}: invalid duration_seconds")
         total_duration += duration
 
+        location = shot.get("location")
+        if not isinstance(location, str) or not location.strip():
+            fail(f"{sid}: location must be a non-empty string")
+
         camera = shot.get("camera")
         if not isinstance(camera, dict):
             fail(f"{sid}: camera object required")
-        if camera.get("shot", "wide") not in SUPPORTED_SHOTS:
+        camera_shot = camera.get("shot", "wide")
+        if not isinstance(camera_shot, str) or camera_shot not in SUPPORTED_SHOTS:
             fail(f"{sid}: unsupported camera shot")
-        if camera.get("movement", "static") not in SUPPORTED_MOVEMENTS:
+        movement = camera.get("movement", "static")
+        if not isinstance(movement, str) or movement not in SUPPORTED_MOVEMENTS:
             fail(f"{sid}: unsupported camera movement")
 
         actions = shot.get("action", [])
