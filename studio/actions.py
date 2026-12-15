@@ -31,7 +31,7 @@ def extract_actor_action(action: str, actor_name: str, character_names: list[str
     if not text or not target:
         return ""
 
-    target_match = re.search(r"(?<!\\w)" + re.escape(target) + r"(?!\\w)", text, flags=re.IGNORECASE)
+    target_match = re.search(r"(?<!\w)" + re.escape(target) + r"(?!\w)", text, flags=re.IGNORECASE)
     if target_match is None:
         lowered = text.casefold()
         return text if any(cue in lowered for cue in GROUP_CUES) else ""
@@ -56,7 +56,7 @@ def extract_actor_action(action: str, actor_name: str, character_names: list[str
                 stop = min(stop, candidate)
                 break
             search_from = candidate + len(other)
-    return text[start:stop].strip(" \\t\\r\\n,;:-")
+    return text[start:stop].strip(" \t\r\n,;:-")
 
 
 def _has(text: str, *terms: str) -> bool:
