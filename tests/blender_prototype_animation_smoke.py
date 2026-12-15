@@ -54,6 +54,15 @@ assert ("orange_tabby", "cat_idle") in clips, clips
 assert ("orange_tabby", "cat_tail_sway") in clips, clips
 assert ("orange_tabby", "cat_blink") in clips, clips
 
+profile = json.loads(
+    (ROOT / "output" / "render_profile.json").read_text(encoding="utf-8")
+)
+assert profile["purpose"] == "full_frame_sequence", profile
+assert profile["output_width"] == 540 and profile["output_height"] == 960, profile
+assert profile["render_percentage"] == 100, profile
+assert profile["effective_width"] == 540 and profile["effective_height"] == 960, profile
+assert profile["frame_count"] == 192, profile
+
 model_report = json.loads(
     (ROOT / "output" / "model_import_report.json").read_text(encoding="utf-8")
 )
