@@ -43,6 +43,8 @@ jobs:
       - name: Validate local generic auto-rig
         run: blender --background --factory-startup --python tests/blender_auto_rig_smoke.py
       - name: Validate built-in hero and tabby storyboard animation
+        env:
+          STUDIO_STORYBOARD: tests/fixtures/prototype_animation_storyboard.json
         run: blender --background --factory-startup --python tests/blender_prototype_animation_smoke.py
       - name: Generate storyboard character drafts (optional free Studio)
         if: github.event_name == 'workflow_dispatch' && inputs.generate_models
