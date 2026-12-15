@@ -48,6 +48,7 @@ def classify_action(action: str) -> dict[str, bool]:
     """Classify Indonesian/English action and emotion cues for a single character."""
     text = str(action or "").casefold()
     ear_action = _has(text, "telinga", "kuping", "ears")
+    ear_raise = ear_action and _has(text, "mengangkat", "menegakkan", "berdiri tegak", "perks")
     walk = _has(
         text, "berjalan", "melangkah", "mendekat", "mendekati", "maju",
         "keluar perlahan", "keluar", "mengintip", "berlari", "lari kecil",
