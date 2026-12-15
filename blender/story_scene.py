@@ -276,6 +276,7 @@ def human_actor(character, index, root, materials):
         "head": head_pivot,
         "brows": brow_pivots,
         "mouth": open_mouth,
+        "mouth_rest_scale": open_mouth.scale.copy(),
         "arms": arm_pivots,
         "arm_sides": arm_sides,
         "legs": leg_pivots,
@@ -382,6 +383,7 @@ def cat_actor(character, root, materials):
         "leg_offsets": leg_offsets,
         "tail": tail_pivot,
         "mouth": open_mouth,
+        "mouth_rest_scale": open_mouth.scale.copy(),
         "eyes": eye_objects,
     }
     return parts
@@ -537,7 +539,7 @@ def animate_actor(root, cid, character_names, action, start, mid, end, target_x,
             pulse = math.sin(math.pi * t)
             yaw = (0.22 if slot % 2 == 0 else -0.22) * pulse if cues["turn"] or cues["listen"] else 0.0
             roll = (0.12 if slot % 2 == 0 else -0.12) * pulse if cues["curious"] else 0.0
-            pitch = -0.10 * pulse if cues["surprised"] else (0.08 * pulse if cues["sad"] else (-0.045 * pulse if cues["happy"] else 0.0))
+            pitch = (0.16 * pulse if cues["lower_head"] else (-0.10 * pulse if cues["surprised"] else (0.08 * pulse if cues["sad"] else (-0.045 * pulse if cues["happy"] else 0.0))))
             head.rotation_euler = (pitch, yaw, roll)
             head.keyframe_insert(data_path="rotation_euler", frame=frame)
 
@@ -568,7 +570,8 @@ def animate_actor(root, cid, character_names, action, start, mid, end, target_x,
 
     mouth = rig.get("mouth")
     if mouth:
-        base_mouth_scale = mouth.scale.copy()
+        base_mouth_scale = rig.get("mouth_rest_scale", mouth.scale.copy())
+        mouth.scale = base_mouth_scale
         if cues["meow"] or dialogue_text:
             for fraction, amount in ((0, .15), (.20, 1.0), (.42, .15), (.62, 1.0), (.82, .15), (1, .15)):
                 frame = start + round(span * fraction)
