@@ -8,6 +8,7 @@ from pathlib import Path
 import base64
 import json
 import math
+import shlex
 import struct
 from urllib.parse import unquote, unquote_to_bytes, urlsplit
 
@@ -192,12 +193,20 @@ def _validate_model_container(candidate: Path, project_root: Path) -> None:
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
-            if stripped.startswith("v "):
+            try:
+                tokens = shlex.split(stripped)
+            except ValueError as exc:
+                raise ModelAssetError(
+                    f"{candidate.name}: invalid quoted OBJ record {stripped!r}"
+                ) from exc
+            if not tokens:
+                continue
+            if tokens[0] == "v":
                 vertices += 1
-            elif stripped.startswith("f "):
+            elif tokens[0] == "f":
                 faces += 1
-            elif stripped.startswith("mtllib "):
-                material_libraries.extend(stripped.split()[1:])
+            elif tokens[0] == "mtllib":
+                material_libraries.extend(tokens[1:])
         if vertices < 3 or faces < 1:
             raise ModelAssetError(f"{candidate.name}: OBJ must contain vertices and faces")
         for library in material_libraries:
@@ -210,8 +219,24 @@ def _validate_model_container(candidate: Path, project_root: Path) -> None:
                 raise ModelAssetError(f"{candidate.name}: invalid MTL file {library!r}") from exc
             for line in material_text.splitlines():
                 stripped = line.strip()
-                if stripped.startswith(("map_Ka ", "map_Kd ", "map_Ks ", "map_Bump ", "bump ")):
-                    texture_uri = stripped.split(maxsplit=1)[1].strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                try:
+                    tokens = shlex.split(stripped)
+                except ValueError as exc:
+                    raise ModelAssetError(
+                        f"{candidate.name}: invalid quoted MTL record {stripped!r}"
+                    ) from exc
+                if tokens and tokens[0] in {
+                    "map_Ka", "map_Kd", "map_Ks", "map_Bump", "bump",
+                }:
+                    if len(tokens) < 2:
+                        raise ModelAssetError(
+                            f"{candidate.name}: MTL map record has no texture path"
+                        )
+                    # Paths with spaces should be quoted in MTL; reconstruct
+                    # any remaining split tokens as a conservative fallback.
+                    texture_uri = " ".join(tokens[1:])
                     _resolve_gltf_resource(material_path, project_root, texture_uri)
         return
 
