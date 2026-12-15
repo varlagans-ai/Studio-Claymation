@@ -234,9 +234,10 @@ def _validate_model_container(candidate: Path, project_root: Path) -> None:
                         raise ModelAssetError(
                             f"{candidate.name}: MTL map record has no texture path"
                         )
-                    # Paths with spaces should be quoted in MTL; reconstruct
-                    # any remaining split tokens as a conservative fallback.
-                    texture_uri = " ".join(tokens[1:])
+                    # Standard MTL map records may carry options before the
+                    # filename (for example: map_Kd -s 1 1 1 albedo.png).
+                    # shlex keeps a quoted filename containing spaces as one token.
+                    texture_uri = tokens[-1]
                     _resolve_gltf_resource(material_path, project_root, texture_uri)
         return
 
