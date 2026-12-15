@@ -1055,6 +1055,7 @@ def main():
     )
     with open("output/render_profile.json", "w", encoding="utf-8") as profile_file:
         json.dump({
+            "purpose": "full_frame_sequence",
             "render_engine": scene.render.engine,
             "output_width": scene.render.resolution_x,
             "output_height": scene.render.resolution_y,
@@ -1079,6 +1080,28 @@ if __name__=="__main__":
         aspect = scene.render.resolution_x / scene.render.resolution_y
         scene.render.resolution_y = 640
         scene.render.resolution_x = round(640 * aspect)
+        # main() writes the production render profile before preview mode
+        # changes the output size. Refresh it so uploaded diagnostics describe
+        # the actual files rather than the full-frame settings.
+        profile_path = os.path.abspath("output/render_profile.json")
+        if os.path.isfile(profile_path):
+            with open(profile_path, "r", encoding="utf-8") as profile_file:
+                profile = json.load(profile_file)
+            profile.update({
+                "purpose": "per_shot_preview",
+                "output_width": scene.render.resolution_x,
+                "output_height": scene.render.resolution_y,
+                "render_percentage": scene.render.resolution_percentage,
+                "effective_width": round(
+                    scene.render.resolution_x * scene.render.resolution_percentage / 100
+                ),
+                "effective_height": round(
+                    scene.render.resolution_y * scene.render.resolution_percentage / 100
+                ),
+                "eevee_samples": int(os.environ.get("STUDIO_RENDER_SAMPLES", "16")),
+            })
+            with open(profile_path, "w", encoding="utf-8") as profile_file:
+                json.dump(profile, profile_file, ensure_ascii=False, indent=2)
         tools_dir = str(Path(__file__).resolve().parents[1] / "tools")
         if tools_dir not in sys.path:
             sys.path.insert(0, tools_dir)
