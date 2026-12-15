@@ -1093,8 +1093,8 @@ def build_scene(timeline):
                 focus_x = (min(positions.values()) + max(positions.values())) / 2
             else:
                 focus_x = 0.0
-            spacing = 1.12
-            group_width = max(1.75, (len(active_ids) - 1) * spacing + 1.45)
+            spacing = 1.25
+            group_width = max(1.8, (len(active_ids) - 1) * spacing + 1.55)
             wide_scale = max(5.5, group_width / CAMERA_ASPECT + .12)
             target_z = 1.35
             if close_up and focus_id is not None:
